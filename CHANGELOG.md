@@ -6,12 +6,16 @@ says which SDK versions it was written for.
 
 ## [Unreleased]
 
+### Documentation
+
+- README: the command table now lists every option (`pack` takes `--strict` and `--no-import`; `publish` takes
+  `--no-import`). A new test, `tests/test_docs.py`, fails when the README misses a plugin type, entry-point group,
+  interface, permission, command or option of the code, or when the "Panel" column of the group table, the
+  required permissions or the version differ from the code.
+
 ### Fixed
 
 - The signing tests pass the random base64url key as `--public-key=KEY`, so a key that starts with `-` is no longer read as an option (an occasional test failure); the README says to use that form.
-
-### Fixed
-
 - `sudoo-plugin new`: a new project's `sdk_version` and its `sudoo-plugin-sdk` dependency start at the first
   release of the running minor version (`>=0.1.0,<1.0.0` with SDK 0.1.1), not at the running patch
   (`>=0.1.1,<1.0.0`). Panels check `sdk_version` against the SDK contract they offer, and Sudoo.sh 3.6.0 offers
