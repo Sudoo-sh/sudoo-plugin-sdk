@@ -4,7 +4,7 @@ All notable changes to the Sudoo.sh plugin SDK. Versions follow [semver](https:/
 version may change an interface; from 1.0.0 only a major version does. A plugin's `sdk_version` in manifest.json
 says which SDK versions it was written for.
 
-## 0.2.0 - not released yet
+## 0.2.0 - 2026-12-22
 
 ### Added
 
