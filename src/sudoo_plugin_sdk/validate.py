@@ -52,6 +52,13 @@ SCAN_PATTERNS = (  # the hub's built-in scanner (python_patterns)
     (re.compile(r"\bcompile\s*\([^)]*['\"]exec['\"]"), "compile(..., 'exec')"),
 )
 
+# What a visual effect holds besides its pictures, icon and screenshots: the hub and the panel refuse any other file.
+EFFECT_FILES = re.compile(
+    r"(?:manifest\.json|(?:README|CHANGELOG|LICENSE|NOTICE)(?:\.md|\.txt)?|" + re.escape(DESCRIPTION) + ")"
+)
+# The endings of an icon or screenshot of a visual effect.
+PICTURES = (".png", ".webp", ".jpg", ".jpeg", ".svg")
+
 
 @dataclass
 class Report:
@@ -184,9 +191,9 @@ def _effect(project: Path, manifest: Manifest, report: Report) -> None:
             check_png(name, files[name].read_bytes())
         except EffectRefused as error:
             report.errors.append(str(error))
-    expected = {DESCRIPTION, *pictures, manifest.icon, *manifest.screenshots, manifest.long_description_file}
+    shown = {name for name in (manifest.icon, *manifest.screenshots) if name and name.lower().endswith(PICTURES)}
     for name in sorted(files):
-        if name.startswith("assets/") and name not in expected:
+        if name not in pictures | shown and not EFFECT_FILES.fullmatch(name):
             report.errors.append(f"{name} is not used by the effect; a visual effect holds nothing else.")
 
 

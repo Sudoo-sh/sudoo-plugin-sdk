@@ -185,7 +185,9 @@ port of the hub's model; a test compares its JSON Schema with a copy of the hub'
 | `requires` | Other plugins: `"com.sudoo.api"` or `{"id": "com.sudoo.api", "version": ">=1.0.0,<2.0.0"}`; never itself, never twice |
 | `tier`, `price` | `free` without a price, or `paid` with a price in cents (100 to 1,000,000) |
 | `license` | An SPDX expression (`MIT`, `Apache-2.0`, `MIT OR Apache-2.0`) |
-| `icon`, `screenshots`, `long_description_file` | Paths inside the package (no `..`, no leading `/`) |
+| `name_ar`, `description_ar` | The name and short description in Arabic, for Arabic readers of the marketplace; both or neither |
+| `countries`, `languages`, `odoo_versions` | What it is made for: `JO`, `ar` or `en-US`, `18.0`. Empty: no limit |
+| `icon`, `screenshots`, `long_description_file`, `long_description_file_ar` | Paths inside the package (no `..`, no leading `/`) |
 | `homepage`, `issues` | https addresses |
 | `signature` | Always `null`: the hub's signature travels next to the package |
 

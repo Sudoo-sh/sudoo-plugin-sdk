@@ -5,7 +5,7 @@ A package is a ZIP archive with manifest.json at its root:
     manifest.json        required
     pyproject.toml       the Python project (dependencies, entry points)
     README*, CHANGELOG*, LICENSE*
-    the manifest's long_description_file, icon and screenshots
+    the manifest's long_description_file, long_description_file_ar, icon and screenshots
     src/**               the plugin's code and the files it ships (theme tokens, templates, web bundles)
     assets/**            other files the plugin reads at run time
 
@@ -188,7 +188,8 @@ def collect(project: Path, manifest: Manifest) -> Contents:
         for path in sorted(project.glob(pattern)):
             if path.is_file():
                 add(path)
-    for relative in [manifest.long_description_file, manifest.icon, *manifest.screenshots]:
+    texts = [manifest.long_description_file, manifest.long_description_file_ar]
+    for relative in [*texts, manifest.icon, *manifest.screenshots]:
         if relative:
             add(project / relative, required=True)
     for tree in ("assets",) if data_only else TREES:
