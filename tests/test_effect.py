@@ -111,13 +111,14 @@ def test_the_starter_packs_data_only(make_project: ProjectFactory) -> None:
     assert names == {"manifest.json", "assets/effect.json", "README.md", "CHANGELOG.md", "LICENSE.md"}
 
 
-@pytest.mark.parametrize("field", ["permissions", "settings", "requires", "entry_points"])
+@pytest.mark.parametrize("field", ["permissions", "settings", "outbound", "requires", "entry_points"])
 def test_the_manifest_declares_nothing_that_runs(make_project: ProjectFactory, field: str) -> None:
     """Test: entry points, permissions, settings and requirements are refused for an effect."""
     given: dict[str, Any] = {
         "permissions": ["docker"],
         "settings": [{"key": "a", "type": "string", "label": "A"}],
         "requires": ["com.example.other"],
+        "outbound": [{"name": "a", "host": "api.example.com", "paths": ["/v1"], "purpose": "Test"}],
         "entry_points": {"sudoo.themes": {"a": "b:C"}},
     }
     errors = validate(make_project("effect", **{field: given[field]})).errors

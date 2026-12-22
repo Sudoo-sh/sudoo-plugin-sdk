@@ -3,19 +3,6 @@
     "Author": {
       "additionalProperties": false,
       "properties": {
-        "email": {
-          "anyOf": [
-            {
-              "format": "email",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Email"
-        },
         "name": {
           "maxLength": 200,
           "minLength": 1,
@@ -36,6 +23,19 @@
           "default": null,
           "title": "Org"
         },
+        "email": {
+          "anyOf": [
+            {
+              "format": "email",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Email"
+        },
         "url": {
           "anyOf": [
             {
@@ -55,6 +55,93 @@
         "name"
       ],
       "title": "Author",
+      "type": "object"
+    },
+    "Outbound": {
+      "additionalProperties": false,
+      "description": "One host the plugin may reach through the panel, which adds the credential itself.",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z][a-z0-9_-]{0,40}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "host": {
+          "maxLength": 253,
+          "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+          "title": "Host",
+          "type": "string"
+        },
+        "port": {
+          "default": 443,
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "paths": {
+          "items": {
+            "pattern": "^/[A-Za-z0-9._~/-]{0,199}$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Paths",
+          "type": "array"
+        },
+        "secret": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Secret"
+        },
+        "header": {
+          "default": "authorization",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "title": "Header",
+          "type": "string"
+        },
+        "prefix": {
+          "default": "",
+          "pattern": "^[A-Za-z0-9 _.=:-]{0,40}$",
+          "title": "Prefix",
+          "type": "string"
+        },
+        "purpose": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Purpose",
+          "type": "string"
+        },
+        "purpose_ar": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Purpose Ar"
+        }
+      },
+      "required": [
+        "name",
+        "host",
+        "paths",
+        "purpose"
+      ],
+      "title": "Outbound",
       "type": "object"
     },
     "Requirement": {
@@ -91,22 +178,41 @@
       "additionalProperties": false,
       "description": "One setting the plugin adds to the panel's settings page.",
       "properties": {
-        "choices": {
+        "key": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Key",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "string",
+            "integer",
+            "number",
+            "boolean",
+            "secret",
+            "choice"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "description": {
           "anyOf": [
             {
-              "items": {
-                "maxLength": 100,
-                "type": "string"
-              },
-              "maxItems": 50,
-              "type": "array"
+              "maxLength": 500,
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "title": "Choices"
+          "title": "Description"
         },
         "default": {
           "anyOf": [
@@ -129,7 +235,43 @@
           "default": null,
           "title": "Default"
         },
-        "description": {
+        "choices": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 100,
+                "type": "string"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Choices"
+        },
+        "editable": {
+          "default": true,
+          "title": "Editable",
+          "type": "boolean"
+        },
+        "label_ar": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label Ar"
+        },
+        "description_ar": {
           "anyOf": [
             {
               "maxLength": 500,
@@ -140,35 +282,56 @@
             }
           ],
           "default": null,
-          "title": "Description"
+          "title": "Description Ar"
         },
-        "editable": {
-          "default": true,
-          "title": "Editable",
-          "type": "boolean"
-        },
-        "key": {
-          "pattern": "^[a-z][a-z0-9_]{0,63}$",
-          "title": "Key",
-          "type": "string"
-        },
-        "label": {
-          "maxLength": 200,
-          "minLength": 1,
-          "title": "Label",
-          "type": "string"
-        },
-        "type": {
-          "enum": [
-            "string",
-            "integer",
-            "number",
-            "boolean",
-            "secret",
-            "choice"
+        "minimum": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Type",
-          "type": "string"
+          "default": null,
+          "title": "Minimum"
+        },
+        "maximum": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maximum"
+        },
+        "max_length": {
+          "anyOf": [
+            {
+              "maximum": 4000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Length"
+        },
+        "required": {
+          "default": false,
+          "title": "Required",
+          "type": "boolean"
         }
       },
       "required": [
@@ -180,8 +343,6 @@
       "type": "object"
     }
   },
-  "$id": "https://hub.sudoo.sh/schemas/plugin-manifest-v1.json",
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
     "$schema": {
@@ -197,89 +358,34 @@
       "default": null,
       "title": "$Schema"
     },
-    "author": {
-      "$ref": "#/$defs/Author"
-    },
-    "description": {
-      "maxLength": 300,
-      "minLength": 10,
-      "title": "Description",
-      "type": "string"
-    },
-    "entry_points": {
-      "additionalProperties": {
-        "additionalProperties": {
-          "type": "string"
-        },
-        "type": "object"
-      },
-      "title": "Entry Points",
-      "type": "object"
-    },
-    "homepage": {
-      "anyOf": [
-        {
-          "format": "uri",
-          "minLength": 1,
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Homepage"
-    },
-    "icon": {
-      "anyOf": [
-        {
-          "maxLength": 200,
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Icon"
-    },
     "id": {
       "maxLength": 128,
       "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*){2,6}$",
       "title": "Id",
       "type": "string"
     },
-    "issues": {
-      "anyOf": [
-        {
-          "format": "uri",
-          "minLength": 1,
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Issues"
-    },
-    "license": {
-      "maxLength": 200,
-      "title": "License",
+    "name": {
+      "maxLength": 80,
+      "minLength": 2,
+      "title": "Name",
       "type": "string"
     },
-    "long_description_file": {
-      "anyOf": [
-        {
-          "maxLength": 200,
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Long Description File"
+    "version": {
+      "maxLength": 64,
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
+      "title": "Version",
+      "type": "string"
+    },
+    "sdk_version": {
+      "maxLength": 100,
+      "title": "Sdk Version",
+      "type": "string"
+    },
+    "min_sudoo_version": {
+      "maxLength": 64,
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
+      "title": "Min Sudoo Version",
+      "type": "string"
     },
     "max_sudoo_version": {
       "anyOf": [
@@ -295,20 +401,89 @@
       "default": null,
       "title": "Max Sudoo Version"
     },
-    "min_sudoo_version": {
-      "maxLength": 64,
-      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
-      "title": "Min Sudoo Version",
+    "author": {
+      "$ref": "#/$defs/Author"
+    },
+    "description": {
+      "maxLength": 300,
+      "minLength": 10,
+      "title": "Description",
       "type": "string"
     },
-    "name": {
-      "maxLength": 80,
-      "minLength": 2,
-      "title": "Name",
+    "long_description_file": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Long Description File"
+    },
+    "license": {
+      "maxLength": 200,
+      "title": "License",
       "type": "string"
+    },
+    "type": {
+      "enum": [
+        "auth",
+        "second_factor",
+        "mailer",
+        "exposure",
+        "update_trigger",
+        "addon_source",
+        "storage",
+        "rate_limiter",
+        "backup",
+        "notification",
+        "instance_hook",
+        "dashboard_widget",
+        "web_page",
+        "background_task",
+        "theme",
+        "effect",
+        "api",
+        "mcp",
+        "failure_helper",
+        "extension"
+      ],
+      "title": "Type",
+      "type": "string"
+    },
+    "tags": {
+      "items": {
+        "pattern": "^[a-z0-9][a-z0-9-]{0,30}$",
+        "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Tags",
+      "type": "array"
+    },
+    "entry_points": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "title": "Entry Points",
+      "type": "object"
+    },
+    "settings": {
+      "items": {
+        "$ref": "#/$defs/Setting"
+      },
+      "maxItems": 100,
+      "title": "Settings",
+      "type": "array"
     },
     "permissions": {
       "items": {
+        "type": "string",
         "oneOf": [
           {
             "const": "network.inbound",
@@ -325,6 +500,10 @@
           {
             "const": "instances.write",
             "description": "Creates, restores, starts, stops and changes instances"
+          },
+          {
+            "const": "code.read",
+            "description": "Reads the code of a branch while it answers a question about a failure there"
           },
           {
             "const": "accounts.read",
@@ -366,11 +545,44 @@
             "const": "docker",
             "description": "Starts and removes containers (powerful: close to full control of the server)"
           }
-        ],
-        "type": "string"
+        ]
       },
       "title": "Permissions",
       "type": "array"
+    },
+    "outbound": {
+      "items": {
+        "$ref": "#/$defs/Outbound"
+      },
+      "maxItems": 10,
+      "title": "Outbound",
+      "type": "array"
+    },
+    "requires": {
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Requirement"
+          },
+          {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*){2,6}$",
+            "maxLength": 128
+          }
+        ]
+      },
+      "maxItems": 20,
+      "title": "Requires",
+      "type": "array"
+    },
+    "tier": {
+      "default": "free",
+      "enum": [
+        "free",
+        "paid"
+      ],
+      "title": "Tier",
+      "type": "string"
     },
     "price": {
       "anyOf": [
@@ -386,22 +598,18 @@
       "default": null,
       "title": "Price"
     },
-    "requires": {
-      "items": {
-        "anyOf": [
-          {
-            "$ref": "#/$defs/Requirement"
-          },
-          {
-            "maxLength": 128,
-            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*){2,6}$",
-            "type": "string"
-          }
-        ]
-      },
-      "maxItems": 20,
-      "title": "Requires",
-      "type": "array"
+    "icon": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Icon"
     },
     "screenshots": {
       "items": {
@@ -412,72 +620,38 @@
       "title": "Screenshots",
       "type": "array"
     },
-    "sdk_version": {
-      "maxLength": 100,
-      "title": "Sdk Version",
-      "type": "string"
+    "homepage": {
+      "anyOf": [
+        {
+          "format": "uri",
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Homepage"
     },
-    "settings": {
-      "items": {
-        "$ref": "#/$defs/Setting"
-      },
-      "maxItems": 100,
-      "title": "Settings",
-      "type": "array"
+    "issues": {
+      "anyOf": [
+        {
+          "format": "uri",
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Issues"
     },
     "signature": {
       "default": null,
       "title": "Signature",
       "type": "null"
-    },
-    "tags": {
-      "items": {
-        "pattern": "^[a-z0-9][a-z0-9-]{0,30}$",
-        "type": "string"
-      },
-      "maxItems": 10,
-      "title": "Tags",
-      "type": "array"
-    },
-    "tier": {
-      "default": "free",
-      "enum": [
-        "free",
-        "paid"
-      ],
-      "title": "Tier",
-      "type": "string"
-    },
-    "type": {
-      "enum": [
-        "auth",
-        "second_factor",
-        "mailer",
-        "exposure",
-        "update_trigger",
-        "addon_source",
-        "storage",
-        "rate_limiter",
-        "backup",
-        "notification",
-        "instance_hook",
-        "dashboard_widget",
-        "web_page",
-        "background_task",
-        "theme",
-        "effect",
-        "api",
-        "mcp",
-        "extension"
-      ],
-      "title": "Type",
-      "type": "string"
-    },
-    "version": {
-      "maxLength": 64,
-      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
-      "title": "Version",
-      "type": "string"
     }
   },
   "required": [
@@ -492,5 +666,7 @@
     "type"
   ],
   "title": "Sudoo plugin manifest v1",
-  "type": "object"
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hub.sudoo.sh/schemas/plugin-manifest-v1.json"
 }

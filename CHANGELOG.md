@@ -4,15 +4,36 @@ All notable changes to the Sudoo.sh plugin SDK. Versions follow [semver](https:/
 version may change an interface; from 1.0.0 only a major version does. A plugin's `sdk_version` in manifest.json
 says which SDK versions it was written for.
 
-## [Unreleased]
+## 0.2.0 - not released yet
 
 ### Added
 
-- A new plugin type, `effect`: a visual effect for the panel's pages (snow, leaves). It is data only, so its manifest
-  has no entry points, permissions, settings or requirements, and its package holds `assets/effect.json`, the pictures it
-  names and the texts about it. `sudoo_plugin_sdk.effect` has the format's checks, `validate` applies them, and
-  `sudoo-plugin new effect <id>` writes a starter. The manifest's JSON Schema changes with it: `effect` is a type, and
-  `entry_points` is checked by type instead of always being required.
+- Failure helpers: the type `failure_helper`, the entry-point group `sudoo.failure_helpers` and its interface
+  (`FailureHelper`, `FailureEvidence`, `FailureRun`, `FailureAnswer` and the types they use). The panel hands over typed
+  evidence about a failed build, check or instance, read-only files of the branch and a transport to the declared hosts,
+  and gets back a structured answer. `testing.FakeRun` stands in for the panel.
+- Manifest: `outbound` lists the hosts a plugin reaches through the panel, which adds the credential itself. Settings
+  take `label_ar`, `description_ar`, `minimum`, `maximum`, `max_length` and `required`. New permission `code.read`. All of
+  them are optional. The hub must accept the same fields before a plugin that uses them can be published;
+  `tests/data/hub-manifest-schema.json` holds the schema it has to serve.
+
+- Visual effects: the type `effect`, for decoration of the panel's pages (snow, leaves). It is data only, so its manifest
+  has no entry points, permissions, settings, destinations or requirements, and its package holds `assets/effect.json`,
+  the pictures it names and the texts about it. `sudoo_plugin_sdk.effect` has the format's checks, `validate` applies
+  them, and `sudoo-plugin new effect <id>` writes a starter. In the manifest's JSON Schema `entry_points` is no longer
+  required: it is checked by type.
+- `FailureHelperError` takes `usage`, so that a question that failed is charged for what it used. `FailureErrorCode` is
+  exported from `sudoo_plugin_sdk.plugins`.
+
+### Changed
+
+- `sudoo-plugin validate` reports as errors what makes a panel refuse a plugin: an SDK range it cannot read
+  (`<1.0` instead of `<1.0.0`) or that leaves out this SDK, `[project.optional-dependencies]`, `requirements*.txt` with
+  packages, and any dependency but the SDK.
+- `testing.FakeInstances`, `FakeJobs` and `FakeDocs` answer in the panel's own shapes: `odoo.version`, `git.branch` and
+  `settings` in an instance, sections with `pages` in the documentation, `html` instead of `text` in a page. Tests that read
+  the old flat fields have to change.
+- `sudoo.mcp` is no longer marked as planned: panels serve it at `/mcp`.
 
 ### Documentation
 

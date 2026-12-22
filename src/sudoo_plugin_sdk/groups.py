@@ -1,6 +1,6 @@
 """Entry-point groups: where the panel looks for each kind of plugin, and what each kind usually needs.
 
-A manifest's `type` names one kind of plugin; its `entry_points` must then include that kind's group. Eight groups
+A manifest's `type` names one kind of plugin; its `entry_points` must then include that kind's group. Ten groups
 exist in the panel today; the others are planned for the plugin manager of Sudoo.sh 2.0 and their interfaces may
 still change before SDK 1.0.
 """
@@ -67,8 +67,11 @@ GROUPS: tuple[Group, ...] = (
     Group("theme", "sudoo.themes", "Theme", False, description="Changes the panel's colours, logo and e-mail accent"),
     Group("api", "sudoo.api_access", "ApiAccess", False, needs=frozenset({"network.inbound"}),
           description="Authenticates callers that are not the browser app (API tokens)"),
-    Group("mcp", "sudoo.mcp", "McpServer", False, needs=frozenset({"network.inbound"}),
+    Group("mcp", "sudoo.mcp", "McpServer", True, needs=frozenset({"network.inbound"}),
           description="Serves the panel's operations to Model Context Protocol clients"),
+    Group("failure_helper", "sudoo.failure_helpers", "FailureHelper", True, needs=frozenset({"instances.read"}),
+          usually=frozenset({"code.read", "network.outbound"}),
+          description="Explains a failed build, check or instance when a person asks"),
     Group("extension", "sudoo.extensions", "Extension", False, description="Anything else"),
 )  # fmt: skip
 
