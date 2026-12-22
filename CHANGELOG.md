@@ -22,6 +22,8 @@ says which SDK versions it was written for.
   the pictures it names and the texts about it. `sudoo_plugin_sdk.effect` has the format's checks, `validate` applies
   them, and `sudoo-plugin new effect <id>` writes a starter. In the manifest's JSON Schema `entry_points` is no longer
   required: it is checked by type.
+- Manifest: `name_ar`, `description_ar`, `long_description_file_ar`, `countries`, `languages` and `odoo_versions`, which the
+  hub already accepts. The model's JSON Schema is the hub's again.
 - `FailureHelperError` takes `usage`, so that a question that failed is charged for what it used. `FailureErrorCode` is
   exported from `sudoo_plugin_sdk.plugins`.
 
