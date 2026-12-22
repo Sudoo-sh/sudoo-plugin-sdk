@@ -59,6 +59,17 @@ SemVer = Annotated[str, StringConstraints(pattern=rf"^{SEMVER}$", max_length=64)
 Tag = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,30}$")]
 # A trimmed text of 1 to 200 characters.
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+# A host name with at least two labels, lower case, without a trailing dot: never an IP address or a wildcard.
+HostName = Annotated[
+    str,
+    StringConstraints(
+        pattern=r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$", max_length=253
+    ),
+]
+# An exact path of an address: no query, no fragment, no "..".
+UrlPath = Annotated[str, StringConstraints(pattern=r"^/[A-Za-z0-9._~/-]{0,199}$")]
+# The name of an HTTP header, lower case.
+HeaderName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{0,63}$")]
 # A setting key: a lower-case letter, then lower-case letters, digits or "_", at most 64 characters.
 SettingKey = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
 
@@ -82,6 +93,7 @@ PluginType = Literal[
     "theme",
     "api",  # sudoo.api_access: the panel's REST API for other systems (tokens with signed requests, webhooks)
     "mcp",  # sudoo.mcp: a Model Context Protocol server, so MCP clients drive the panel within a token's rights
+    "failure_helper",  # sudoo.failure_helpers: explains a failed build, check or instance when a person asks
     "extension",
 ]
 # The canonical permission ids. A plugin asks for each one it needs; the panel shows them before installing, and
@@ -95,6 +107,7 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
     "network.outbound": "Makes network connections from the panel to other hosts",
     "instances.read": "Reads instances, their backups, jobs and logs",
     "instances.write": "Creates, restores, starts, stops and changes instances",
+    "code.read": "Reads the code of a branch while it answers a question about a failure there",
     "accounts.read": "Reads panel accounts and their roles",
     "settings.read": "Reads panel settings",
     "settings.write": "Changes panel settings",
@@ -112,6 +125,7 @@ Permission = Literal[
     "network.outbound",
     "instances.read",
     "instances.write",
+    "code.read",
     "accounts.read",
     "settings.read",
     "settings.write",
@@ -187,6 +201,12 @@ class Author(BaseModel):  # noqa: D101
 #     default: The starting value. Its type must fit `type`; a secret has none; None means no default.
 #     choices: The allowed values of a choice setting (up to 50, each up to 100 characters); None for other types.
 #     editable: Whether the administrator can change it. Default True.
+#     label_ar: The label in Arabic, or None (the English one is shown).
+#     description_ar: The help text in Arabic, or None.
+#     minimum: The lowest value of an integer or number setting, or None.
+#     maximum: The highest value of an integer or number setting, or None.
+#     max_length: The longest text of a string or secret setting (1 to 4000), or None for the panel's own limit.
+#     required: Whether the plugin is "not ready" until the setting has a value. Default False.
 class Setting(BaseModel):
     """One setting the plugin adds to the panel's settings page."""
 
@@ -199,6 +219,12 @@ class Setting(BaseModel):
     default: str | int | float | bool | None = None
     choices: list[Annotated[str, StringConstraints(max_length=100)]] | None = Field(default=None, max_length=50)
     editable: bool = True
+    label_ar: Text | None = None
+    description_ar: Annotated[str, StringConstraints(max_length=500)] | None = None
+    minimum: int | float | None = None
+    maximum: int | float | None = None
+    max_length: Annotated[int, Field(ge=1, le=4000)] | None = None
+    required: bool = False
 
     @model_validator(mode="after")
     def _default_matches_type(self) -> Setting:
@@ -219,6 +245,7 @@ class Setting(BaseModel):
                 raise ValueError("the default must be one of the choices")
         elif self.choices is not None:
             raise ValueError("only choice settings have choices")
+        self._check_limits()
         if value is None:
             return self
         expected: dict[str, tuple[type, ...]] = {
@@ -234,7 +261,124 @@ class Setting(BaseModel):
             raise ValueError(f"the default does not match the type {self.type}")
         if self.type == "secret" and value != "":
             raise ValueError("a secret setting cannot have a default value")
+        if isinstance(value, int | float) and not self._within(value):
+            raise ValueError("the default is outside minimum and maximum")
+        if isinstance(value, str) and self.max_length is not None and len(value) > self.max_length:
+            raise ValueError("the default is longer than max_length")
         return self
+
+    def _within(self, value: float) -> bool:
+        """Tell whether a number is inside minimum and maximum.
+
+        Args:
+            value: The number.
+
+        Returns:
+            True when it is.
+        """
+        return (self.minimum is None or value >= self.minimum) and (self.maximum is None or value <= self.maximum)
+
+    def _check_limits(self) -> None:
+        """Check that the limits fit the setting's type.
+
+        Raises:
+            ValueError: When minimum or maximum is given for a type that is not a number, minimum is above maximum, or
+                max_length is given for a type that is not a text.
+        """
+        limits = [limit for limit in (self.minimum, self.maximum) if limit is not None]
+        if limits and self.type not in ("integer", "number"):
+            raise ValueError("only integer and number settings have minimum and maximum")
+        if any(isinstance(limit, bool) for limit in limits):
+            raise ValueError("minimum and maximum must be numbers")
+        if self.minimum is not None and self.maximum is not None and self.minimum > self.maximum:
+            raise ValueError("minimum is above maximum")
+        if self.max_length is not None and self.type not in ("string", "secret"):
+            raise ValueError("only string and secret settings have max_length")
+
+
+# Attributes are listed here and not in the docstring: the docstring is part of the JSON Schema served by the hub.
+#
+# Attributes:
+#     name: What the plugin calls the destination.
+#     host: One exact public host name.
+#     port: The https port. Default 443.
+#     paths: The exact paths that may be requested, 1 to 20.
+#     secret: The key of the secret setting the panel adds to each request, or None for no credential.
+#     header: The header the credential goes in. Default "authorization".
+#     prefix: Text before the credential, for example "Bearer ".
+#     purpose: One sentence for the administrator who approves the host.
+#     purpose_ar: The same in Arabic, or None.
+class Outbound(BaseModel):
+    """One host the plugin may reach through the panel, which adds the credential itself."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,40}$")]
+    host: HostName
+    port: Annotated[int, Field(ge=1, le=65535)] = 443
+    paths: list[UrlPath] = Field(min_length=1, max_length=20)
+    secret: SettingKey | None = None
+    header: HeaderName = "authorization"
+    prefix: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9 _.=:-]{0,40}$")] = ""
+    purpose: Text
+    purpose_ar: Text | None = None
+
+    @field_validator("host")
+    @classmethod
+    def _public_name(cls, value: str) -> str:
+        """Refuse names that only exist on a machine or a private network.
+
+        Args:
+            value: The host name.
+
+        Returns:
+            The same name.
+
+        Raises:
+            ValueError: When the name ends with a suffix that is never public.
+        """
+        if value.rsplit(".", 1)[-1] in ("localhost", "local", "internal", "lan", "home", "arpa", "test", "invalid"):
+            raise ValueError("must be a public host name")
+        return value
+
+    @field_validator("paths")
+    @classmethod
+    def _exact_paths(cls, value: list[str]) -> list[str]:
+        """Check that no path climbs up or repeats.
+
+        Args:
+            value: The paths.
+
+        Returns:
+            The same paths.
+
+        Raises:
+            ValueError: When a path has an empty, "." or ".." part in the middle, or is listed twice.
+        """
+        for path in value:
+            if any(part in (".", "..") for part in path.split("/")) or "//" in path:
+                raise ValueError("a path must not contain //, . or ..")
+        if len(set(value)) != len(value):
+            raise ValueError("must not repeat an item")
+        return value
+
+    @field_validator("header")
+    @classmethod
+    def _credential_header(cls, value: str) -> str:
+        """Refuse headers that shape the request itself.
+
+        Args:
+            value: The header's name.
+
+        Returns:
+            The same name.
+
+        Raises:
+            ValueError: When the header is not one a credential goes in.
+        """
+        if value in ("host", "content-length", "content-type", "transfer-encoding", "connection", "cookie"):
+            raise ValueError("a credential cannot go in this header")
+        return value
 
 
 # Attributes are listed here and not in the docstring: the docstring is part of the JSON Schema served by the hub.
@@ -305,6 +449,7 @@ class Requirement(BaseModel):
 #     entry_points: The entry points by group: {group: {name: "module.path:Object"}}. At least one group.
 #     settings: The settings the plugin adds, up to 100, with unique keys.
 #     permissions: The permissions it asks for, no repeats.
+#     outbound: The hosts it may reach through the panel, up to 10, with unique names. Needs network.outbound.
 #     requires: Other plugins it needs, up to 20, no repeats, never itself.
 #     tier: "free" (default) or "paid".
 #     price: The price in cents (100 to 1,000,000). Required for "paid" and not allowed for "free".
@@ -334,6 +479,7 @@ class Manifest(BaseModel):  # noqa: D101
     entry_points: dict[str, dict[str, str]] = Field(min_length=1)
     settings: list[Setting] = Field(default_factory=list, max_length=100)
     permissions: list[Permission] = Field(default_factory=list)
+    outbound: list[Outbound] = Field(default_factory=list, max_length=10)
     requires: list[Requirement] = Field(default_factory=list, max_length=20)
     tier: Literal["free", "paid"] = "free"
     price: Annotated[int, Field(ge=100, le=1_000_000)] | None = None  # cents
@@ -477,7 +623,8 @@ class Manifest(BaseModel):  # noqa: D101
 
         Raises:
             ValueError: When a paid plugin has no price, a free plugin has one, setting keys or required plugins repeat, a
-                plugin requires itself, or max_sudoo_version is lower than min_sudoo_version.
+                plugin requires itself, an outbound destination repeats a name, names a setting that is not a secret or
+                lacks network.outbound, or max_sudoo_version is lower than min_sudoo_version.
         """
         if self.tier == "paid" and self.price is None:
             raise ValueError("a paid plugin needs a price (in cents)")
@@ -486,6 +633,14 @@ class Manifest(BaseModel):  # noqa: D101
         keys = [setting.key for setting in self.settings]
         if len(set(keys)) != len(keys):
             raise ValueError("setting keys must be unique")
+        names = [destination.name for destination in self.outbound]
+        if len(set(names)) != len(names):
+            raise ValueError("outbound names must be unique")
+        if self.outbound and "network.outbound" not in self.permissions:
+            raise ValueError("outbound needs the permission network.outbound")
+        secrets = {setting.key for setting in self.settings if setting.type == "secret"}
+        if any(destination.secret not in secrets for destination in self.outbound if destination.secret is not None):
+            raise ValueError("an outbound secret must be a setting of type secret")
         required = [requirement.id for requirement in self.requires]
         if len(set(required)) != len(required):
             raise ValueError("requires must not name a plugin twice")

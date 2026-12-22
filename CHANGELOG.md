@@ -6,6 +6,21 @@ says which SDK versions it was written for.
 
 ## [Unreleased]
 
+### Added
+
+- Failure helpers: the type `failure_helper`, the entry-point group `sudoo.failure_helpers` and its interface
+  (`FailureHelper`, `FailureEvidence`, `FailureRun`, `FailureAnswer` and the types they use). The panel hands over typed
+  evidence about a failed build, check or instance, read-only files of the branch and a transport to the declared hosts,
+  and gets back a structured answer. `testing.FakeRun` stands in for the panel.
+- Manifest: `outbound` lists the hosts a plugin reaches through the panel, which adds the credential itself. Settings
+  take `label_ar`, `description_ar`, `minimum`, `maximum`, `max_length` and `required`. New permission `code.read`. All of
+  them are optional. The hub must accept the same fields before a plugin that uses them can be published;
+  `tests/data/hub-manifest-schema.json` holds the schema it has to serve.
+
+### Changed
+
+- `sudoo.mcp` is no longer marked as planned: panels serve it at `/mcp`.
+
 ### Documentation
 
 - README: the command table now lists every option (`pack` takes `--strict` and `--no-import`; `publish` takes

@@ -1,10 +1,10 @@
 """The interface of every plugin group, and the SudooPlugin base class.
 
 Groups the panel loads today: Exposure, AddonSource, UpdateTrigger, Storage, Authenticator, SecondFactor, Mailer,
-RateLimiter. Planned for Sudoo.sh 2.0: BackupDestination, NotificationChannel, InstanceHook, DashboardWidget,
-WebPage, BackgroundTask, Theme (sudoo_plugin_sdk.theme), ApiAccess, ApiRoutes, McpServer, Extension.
+RateLimiter, McpServer, FailureHelper. Planned for Sudoo.sh 2.0: BackupDestination, NotificationChannel, InstanceHook, DashboardWidget,
+WebPage, BackgroundTask, Theme (sudoo_plugin_sdk.theme), ApiAccess, ApiRoutes, Extension.
 
-This file only re-exports the names from base.py, core.py and planned.py.
+This file only re-exports the names from base.py, core.py, failures.py and planned.py.
 """
 
 from sudoo_plugin_sdk.plugins.base import SudooPlugin
@@ -23,6 +23,28 @@ from sudoo_plugin_sdk.plugins.core import (
     Storage,
     Target,
     UpdateTrigger,
+)
+from sudoo_plugin_sdk.plugins.failures import (
+    BranchFiles,
+    CommitInfo,
+    FailureAnswer,
+    FailureEvidence,
+    FailureHelper,
+    FailureHelperError,
+    FailureRun,
+    FileEntry,
+    FileMatch,
+    FileReference,
+    FileText,
+    HttpRequest,
+    HttpResponse,
+    LineReference,
+    LogLine,
+    RunLimits,
+    RunStopped,
+    RunUsage,
+    TokenUsage,
+    Transport,
 )
 from sudoo_plugin_sdk.plugins.planned import (
     AccessRefused,
@@ -55,12 +77,27 @@ __all__ = [
     "Authenticator",
     "BackgroundTask",
     "BackupDestination",
+    "BranchFiles",
+    "CommitInfo",
     "DashboardWidget",
     "Decision",
     "Exposure",
     "Extension",
+    "FailureAnswer",
+    "FailureEvidence",
+    "FailureHelper",
+    "FailureHelperError",
+    "FailureRun",
+    "FileEntry",
+    "FileMatch",
+    "FileReference",
+    "FileText",
+    "HttpRequest",
+    "HttpResponse",
     "Identity",
     "InstanceHook",
+    "LineReference",
+    "LogLine",
     "MailError",
     "Mailer",
     "McpServer",
@@ -71,11 +108,16 @@ __all__ = [
     "RequestInfo",
     "RequestUpdate",
     "Route",
+    "RunLimits",
+    "RunStopped",
+    "RunUsage",
     "SecondFactor",
     "Storage",
     "StoredBackup",
     "SudooPlugin",
     "Target",
+    "TokenUsage",
+    "Transport",
     "UpdateTrigger",
     "WebPage",
     "Widget",

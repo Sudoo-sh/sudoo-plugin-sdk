@@ -18,6 +18,7 @@ import builtins
 import copy
 import itertools
 import logging
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,8 +36,22 @@ from sudoo_plugin_sdk.context import (
     Unsubscribe,
 )
 from sudoo_plugin_sdk.manifest import Manifest
+from sudoo_plugin_sdk.plugins.failures import (
+    FileEntry,
+    FileMatch,
+    FileText,
+    HttpRequest,
+    HttpResponse,
+    ProgressStep,
+    RunLimits,
+    RunStopped,
+    RunUsage,
+    StopReason,
+)
 
 __all__ = [
+    "FakeFiles",
+    "FakeRun",
     "FakeServices",
     "MemorySecrets",
     "MemoryStorage",
@@ -956,3 +971,181 @@ def make_context(
         secrets=MemorySecrets() if "secrets" in granted else None,
         mail=Outbox() if "mail.send" in granted else None,
     )
+
+
+class FakeFiles:
+    """The files of a branch, from a dictionary of paths and texts."""
+
+    def __init__(self, run: FakeRun, files: Mapping[str, str]) -> None:
+        """Keep the files.
+
+        Args:
+            run: The run that counts the calls.
+            files: The text of each file by its path.
+        """
+        self._run = run
+        self._files = dict(files)
+
+    def list(self, path: str = "") -> builtins.list[FileEntry]:
+        """List a folder.
+
+        Args:
+            path: The folder; "" for the top.
+
+        Returns:
+            Its files and folders.
+        """
+        self._run.count_file_call()
+        prefix = f"{path.rstrip('/')}/" if path else ""
+        found: dict[str, FileEntry] = {}
+        for name in sorted(self._files):
+            if name.startswith(prefix):
+                first, _, rest = name[len(prefix) :].partition("/")
+                found[first] = FileEntry(prefix + first, "folder" if rest else "file")
+        return builtins.list(found.values())
+
+    def read(self, path: str, start: int = 1, lines: int = 200) -> FileText:
+        """Read lines of a file.
+
+        Args:
+            path: The file.
+            start: The first line.
+            lines: How many lines.
+
+        Returns:
+            The lines.
+
+        Raises:
+            ServiceError: With status 404 when there is no such file.
+        """
+        self._run.count_file_call()
+        if path not in self._files:
+            raise ServiceError(404, "Not found", "This file does not exist in the branch.")
+        every = self._files[path].splitlines()
+        return FileText(path, start, tuple(every[start - 1 : start - 1 + lines]), len(every))
+
+    def search(self, text: str, path: str = "", regex: bool = False, max_results: int = 50) -> tuple[FileMatch, ...]:
+        """Search the files, ignoring case.
+
+        Args:
+            text: What to look for.
+            path: Only paths that start with this text.
+            regex: True when `text` is a regular expression.
+            max_results: The most lines to return.
+
+        Returns:
+            The lines that match.
+        """
+        self._run.count_file_call()
+        pattern = re.compile(text if regex else re.escape(text), re.IGNORECASE)
+        found = [
+            FileMatch(name, number, line)
+            for name in sorted(self._files)
+            if name.startswith(path)
+            for number, line in enumerate(self._files[name].splitlines(), 1)
+            if pattern.search(line)
+        ]
+        return tuple(found[:max_results])
+
+
+class FakeRun:
+    """A `FailureRun` for tests: files from a dictionary, answers from a function, no network.
+
+    Attributes:
+        caller: The person who asks.
+        question: What the person typed.
+        language: "en" or "ar".
+        limits: What the question may use.
+        files: The branch's files.
+        requests: The requests sent, as (destination, request) pairs.
+        steps: The progress steps told.
+        stop: Set it to a reason to end the run at the next call.
+    """
+
+    def __init__(
+        self,
+        files: Mapping[str, str] | None = None,
+        respond: Callable[[str, HttpRequest], HttpResponse] | None = None,
+        *,
+        question: str = "",
+        language: str = "en",
+        limits: RunLimits | None = None,
+        caller: Caller | None = None,
+    ) -> None:
+        """Create the run.
+
+        Args:
+            files: The text of each file by its path.
+            respond: Called with the destination's name and the request; returns the answer.
+            question: What the person typed.
+            language: "en" or "ar".
+            limits: What the question may use; the panel's defaults when None.
+            caller: The person who asks; a developer named sam when None.
+        """
+        self.caller = caller or person("instances.view", "instances.logs", "instances.update")
+        self.question = question
+        self.language = language
+        self.limits = limits or RunLimits(seconds=180, tokens=60_000, requests=15, file_calls=60)
+        self.files = FakeFiles(self, files or {})
+        self.requests: list[tuple[str, HttpRequest]] = []
+        self.steps: list[ProgressStep] = []
+        self.stop: StopReason | None = None
+        self._respond = respond
+        self._file_calls = 0
+
+    def used(self) -> RunUsage:
+        """Tell what was used.
+
+        Returns:
+            The requests and file calls counted so far.
+        """
+        return RunUsage(requests=len(self.requests), file_calls=self._file_calls)
+
+    def count_file_call(self) -> None:
+        """Count one file call.
+
+        Raises:
+            RunStopped: When the limit is reached or the run was stopped.
+        """
+        self.check()
+        if self._file_calls >= self.limits.file_calls:
+            raise RunStopped("files")
+        self._file_calls += 1
+
+    def transport(self, name: str) -> Callable[[HttpRequest], HttpResponse]:
+        """Open the way to a destination.
+
+        Args:
+            name: The destination's name.
+
+        Returns:
+            What records each request and answers it with `respond`.
+        """
+
+        def send(request: HttpRequest) -> HttpResponse:
+            self.check()
+            if len(self.requests) >= self.limits.requests:
+                raise RunStopped("requests")
+            self.requests.append((name, request))
+            if self._respond is None:
+                raise OSError("no answer was given to FakeRun")
+            return self._respond(name, request)
+
+        return send
+
+    def progress(self, step: ProgressStep) -> None:
+        """Record a progress step.
+
+        Args:
+            step: What the helper does now.
+        """
+        self.steps.append(step)
+
+    def check(self) -> None:
+        """End the run when `stop` is set.
+
+        Raises:
+            RunStopped: With that reason.
+        """
+        if self.stop is not None:
+            raise RunStopped(self.stop)
