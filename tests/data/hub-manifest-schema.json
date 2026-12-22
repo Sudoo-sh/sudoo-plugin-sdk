@@ -213,7 +213,6 @@
         },
         "type": "object"
       },
-      "minProperties": 1,
       "title": "Entry Points",
       "type": "object"
     },
@@ -466,6 +465,7 @@
         "web_page",
         "background_task",
         "theme",
+        "effect",
         "api",
         "mcp",
         "extension"
@@ -489,8 +489,7 @@
     "author",
     "description",
     "license",
-    "type",
-    "entry_points"
+    "type"
   ],
   "title": "Sudoo plugin manifest v1",
   "type": "object"
