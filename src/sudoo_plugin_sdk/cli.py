@@ -303,6 +303,7 @@ def cmd_types(_: argparse.Namespace) -> int:
         state = "available" if group.available else "planned"
         needs = ", ".join(sorted(group.needs)) or "-"
         _say(f"{group.type:17} {group.name:24} {group.interface:20} {state:9} needs: {needs}")
+    _say(f"{'effect':17} {'-':24} {'assets/effect.json':20} {'planned':9} needs: none allowed (data only)")
     _say("\nPermissions:")
     for key, text in PERMISSION_DESCRIPTIONS.items():
         _say(f"  {key:17} {text}")

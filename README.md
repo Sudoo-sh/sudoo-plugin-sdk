@@ -34,14 +34,15 @@ for every Git branch on your own server:
 6. [The package (.sudoo)](#the-package-sudoo)
 7. [Writing a plugin](#writing-a-plugin)
 8. [Themes](#themes)
-9. [Testing](#testing)
-10. [Signatures](#signatures)
-11. [Publishing and review](#publishing-and-review)
-12. [Environment variables](#environment-variables)
-13. [Security notes](#security-notes)
-14. [Working on the SDK](#working-on-the-sdk)
-15. [How this code is organised](#how-this-code-is-organised)
-16. [Links](#links)
+9. [Visual effects](#visual-effects)
+10. [Testing](#testing)
+11. [Signatures](#signatures)
+12. [Publishing and review](#publishing-and-review)
+13. [Environment variables](#environment-variables)
+14. [Security notes](#security-notes)
+15. [Working on the SDK](#working-on-the-sdk)
+16. [How this code is organised](#how-this-code-is-organised)
+17. [Links](#links)
 
 ---
 
@@ -118,7 +119,7 @@ it has the same layout plus CI and a release workflow.
 
 | Command | Does |
 | :--- | :--- |
-| `sudoo-plugin new <type> <id> [--dir D] [--author NAME]` | A new project from the built-in templates. Every type gets a class with all the methods of its interface; a theme gets a starter palette and logo. The result validates, tests and packs as it is. |
+| `sudoo-plugin new <type> <id> [--dir D] [--author NAME]` | A new project from the built-in templates. Every type gets a class with all the methods of its interface; a theme gets a starter palette and logo; a visual effect gets a starter description. The result validates, tests and packs as it is. |
 | `sudoo-plugin validate [path] [--strict] [--no-import]` | What the hub's automated checks look at (below). `--strict` fails on warnings; `--no-import` skips importing the code. |
 | `sudoo-plugin test [path] [-- pytest args]` | Validates, then runs `tests/` with pytest against the fake panel (the SDK's fixtures are loaded automatically). |
 | `sudoo-plugin pack [path] [--out D] [--compress] [--strict] [--no-import]` | Validates (`--strict` and `--no-import` work as in `validate`), then writes `dist/<id>-<version>.sudoo` and prints its SHA-256. The same sources always give the same bytes. |
@@ -141,6 +142,7 @@ Exit status: 0 success, 1 a check or command failed, 2 wrong usage.
 | Permissions | a group's required permission is missing; a theme asks for any permission; a class's `required_permissions` are not asked for | a permission most plugins of the group need; `network.inbound` with nothing serving requests; `docker` |
 | pyproject.toml | its `sudoo.*` entry points or its version differ from `manifest.json` | |
 | Code | an entry point does not import, is not a class, lives outside `src/`, or lacks a method of its interface; a theme fails the theme checks | |
+| Effect | the description or a picture of a visual effect breaks a rule of the panel, or the package holds anything else | |
 | Scan | | the hub's static scan finds `eval`, `exec`, `os.system`, `subprocess`, `pickle.load`, `__import__` |
 
 ## The manifest
@@ -175,8 +177,8 @@ port of the hub's model; a test keeps its JSON Schema identical to the hub's).
 | `id` | Reverse domain, lower case, 3 to 7 parts: `com.example.webhook-alerts` |
 | `version`, `min_sudoo_version`, `max_sudoo_version` | semver (`1.2.0`, `2.0.0-rc.1`); max not lower than min |
 | `sdk_version` | A specifier: `>=0.1.0,<1.0.0` |
-| `type` | One of `auth`, `second_factor`, `mailer`, `exposure`, `update_trigger`, `addon_source`, `storage`, `rate_limiter`, `backup`, `notification`, `instance_hook`, `dashboard_widget`, `web_page`, `background_task`, `theme`, `api`, `mcp`, `extension` |
-| `entry_points` | `{"sudoo.<group>": {"<name>": "module.path:Class"}}`, at least one, and the same as `[project.entry-points]` in `pyproject.toml` |
+| `type` | One of `auth`, `second_factor`, `mailer`, `exposure`, `update_trigger`, `addon_source`, `storage`, `rate_limiter`, `backup`, `notification`, `instance_hook`, `dashboard_widget`, `web_page`, `background_task`, `theme`, `effect`, `api`, `mcp`, `extension` |
+| `entry_points` | `{"sudoo.<group>": {"<name>": "module.path:Class"}}`, at least one (none for an `effect`), and the same as `[project.entry-points]` in `pyproject.toml` |
 | `settings` | `string`, `integer`, `number`, `boolean`, `secret` (never a default) or `choice` (with `choices`); keys unique |
 | `permissions` | Each at most once, from the 14 below |
 | `requires` | Other plugins: `"com.sudoo.api"` or `{"id": "com.sudoo.api", "version": ">=1.0.0,<2.0.0"}`; never itself, never twice |
@@ -341,6 +343,34 @@ below 4.5:1.
 
 `Theme.check()` returns all of this as a report, so a theme's tests can assert `Midnight.check().errors == []`.
 
+## Visual effects
+
+A visual effect decorates the panel's pages: falling particles, what settles on the edges of cards, and frost in their
+corners. It is **data only**: `assets/effect.json` and, when wanted, small PNG pictures beside it. There is no `src/`, no
+`pyproject.toml`, no entry point, permission or setting. The panel has the drawing engine.
+
+```bash
+sudoo-plugin new effect com.example.first-snow
+```
+
+```json
+{
+  "format": 1,
+  "name": {"en": "First snow", "ar": "أول الثلج"},
+  "dates": {"from": "12-01", "to": "02-28"},
+  "particles": [
+    {"shape": "dot", "size": [2, 9], "speed": [18, 64], "density": 60,
+     "colours": {"light": ["#a8bed9"], "dark": ["#eef5ff"]}}
+  ],
+  "settle": {"on": true, "height": 5, "colours": {"light": ["#ffffff"], "dark": ["#fafdff"]}}
+}
+```
+
+Every field and its range is in the panel's `docs/PLUGINS.md`, section 10. `sudoo-plugin validate` applies the panel's
+own checks with its usual limits (160 particles per million pixels, 4 pictures of 64 KB and 256 pixels); an
+administrator can set lower ones. `parse_effect` and `check_png` of `sudoo_plugin_sdk.effect` are the same checks for
+your tests.
+
 ## Testing
 
 ```python
@@ -474,6 +504,7 @@ The same checks run on every commit with pre-commit (run `uvx pre-commit install
 | `src/sudoo_plugin_sdk/groups.py` | The entry-point groups the panel loads |
 | `src/sudoo_plugin_sdk/plugins/` | The base class and the interface of every plugin group (`core.py` today, `planned.py` later) |
 | `src/sudoo_plugin_sdk/theme.py` | Theme plugins: tokens, logo and e-mail accent |
+| `src/sudoo_plugin_sdk/effect.py` | Visual effects: the format of `assets/effect.json` and its checks |
 | `src/sudoo_plugin_sdk/testing/` | The fake panel and the pytest fixtures |
 | `tests/` | The SDK's own tests; `tests/data/` holds the hub's manifest schema |
 

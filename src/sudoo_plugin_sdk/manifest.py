@@ -80,6 +80,7 @@ PluginType = Literal[
     "web_page",
     "background_task",
     "theme",
+    "effect",  # a visual effect: data only, so it has no entry points (effect.py)
     "api",  # sudoo.api_access: the panel's REST API for other systems (tokens with signed requests, webhooks)
     "mcp",  # sudoo.mcp: a Model Context Protocol server, so MCP clients drive the panel within a token's rights
     "extension",
@@ -125,6 +126,8 @@ Permission = Literal[
 ]
 # The plugin types, as a tuple of text.
 PLUGIN_TYPES: tuple[str, ...] = get_args(PluginType)
+# The types that hold data only: no code, so no entry points.
+DATA_ONLY_TYPES = frozenset({"effect"})
 # The permission ids, as a tuple of text.
 PERMISSIONS: tuple[str, ...] = get_args(Permission)
 assert set(PERMISSIONS) == set(PERMISSION_DESCRIPTIONS)  # noqa: S101 - one list, described once
@@ -302,7 +305,8 @@ class Requirement(BaseModel):
 #     license: An SPDX licence expression.
 # type: The kind of plugin.
 #     tags: Up to 10 tags, no repeats.
-#     entry_points: The entry points by group: {group: {name: "module.path:Object"}}. At least one group.
+#     entry_points: The entry points by group: {group: {name: "module.path:Object"}}. At least one group, and none for a
+#         visual effect.
 #     settings: The settings the plugin adds, up to 100, with unique keys.
 #     permissions: The permissions it asks for, no repeats.
 #     requires: Other plugins it needs, up to 20, no repeats, never itself.
@@ -331,7 +335,7 @@ class Manifest(BaseModel):  # noqa: D101
     license: Annotated[str, StringConstraints(max_length=200)]
     type: PluginType
     tags: list[Tag] = Field(default_factory=list, max_length=10)
-    entry_points: dict[str, dict[str, str]] = Field(min_length=1)
+    entry_points: dict[str, dict[str, str]] = Field(default_factory=dict)
     settings: list[Setting] = Field(default_factory=list, max_length=100)
     permissions: list[Permission] = Field(default_factory=list)
     requires: list[Requirement] = Field(default_factory=list, max_length=20)
@@ -476,9 +480,15 @@ class Manifest(BaseModel):  # noqa: D101
             The manifest itself.
 
         Raises:
-            ValueError: When a paid plugin has no price, a free plugin has one, setting keys or required plugins repeat, a
+            ValueError: When entry points are missing (or given for a visual effect), a paid plugin has no price, a free plugin has one, setting keys or required plugins repeat, a
                 plugin requires itself, or max_sudoo_version is lower than min_sudoo_version.
         """
+        if self.type in DATA_ONLY_TYPES:
+            for name in ("entry_points", "permissions", "settings", "requires"):
+                if getattr(self, name):
+                    raise ValueError(f"a visual effect is data only: remove {name}")
+        elif not self.entry_points:
+            raise ValueError("entry_points must name at least one group")
         if self.tier == "paid" and self.price is None:
             raise ValueError("a paid plugin needs a price (in cents)")
         if self.tier == "free" and self.price is not None:

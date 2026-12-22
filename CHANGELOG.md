@@ -6,6 +6,14 @@ says which SDK versions it was written for.
 
 ## [Unreleased]
 
+### Added
+
+- A new plugin type, `effect`: a visual effect for the panel's pages (snow, leaves). It is data only, so its manifest
+  has no entry points, permissions, settings or requirements, and its package holds `assets/effect.json`, the pictures it
+  names and the texts about it. `sudoo_plugin_sdk.effect` has the format's checks, `validate` applies them, and
+  `sudoo-plugin new effect <id>` writes a starter. The manifest's JSON Schema changes with it: `effect` is a type, and
+  `entry_points` is checked by type instead of always being required.
+
 ### Documentation
 
 - README: the command table now lists every option (`pack` takes `--strict` and `--no-import`; `publish` takes
