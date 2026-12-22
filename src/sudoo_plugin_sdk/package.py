@@ -9,6 +9,8 @@ A package is a ZIP archive with manifest.json at its root:
     src/**               the plugin's code and the files it ships (theme tokens, templates, web bundles)
     assets/**            other files the plugin reads at run time
 
+A visual effect (type "effect") is data only: no pyproject.toml and no src/.
+
 Tests, caches and hidden files are left out. Files the hub refuses (keys, .env, repository data) stop the build.
 
 Deterministic: entries sorted by path, every timestamp 1980-01-01 00:00:00, permissions 0644, no directory entries,
@@ -26,7 +28,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sudoo_plugin_sdk.manifest import MANIFEST_NAME, Manifest, parse_manifest
+from sudoo_plugin_sdk.manifest import DATA_ONLY_TYPES, MANIFEST_NAME, Manifest, parse_manifest
 from sudoo_plugin_sdk.signing import sha256_of
 
 # The file extension of a package.
@@ -178,15 +180,18 @@ def collect(project: Path, manifest: Manifest) -> Contents:
             contents.warnings.append(f"{name} is compiled or native code; the hub flags it for the reviewer.")
         contents.files[name] = path
 
+    data_only = manifest.type in DATA_ONLY_TYPES
     add(project / MANIFEST_NAME, required=True)
     for pattern in TOP_LEVEL_FILES:
+        if data_only and pattern == "pyproject.toml":
+            continue
         for path in sorted(project.glob(pattern)):
             if path.is_file():
                 add(path)
     for relative in [manifest.long_description_file, manifest.icon, *manifest.screenshots]:
         if relative:
             add(project / relative, required=True)
-    for tree in TREES:
+    for tree in ("assets",) if data_only else TREES:
         folder = project / tree
         if folder.is_symlink():
             contents.errors.append(f"{tree}/ is a symbolic link; packages hold plain files only.")
@@ -194,7 +199,10 @@ def collect(project: Path, manifest: Manifest) -> Contents:
         if folder.is_dir():
             for path in _walk(project, folder):
                 add(path)
-    if not any(name.startswith("src/") for name in contents.files):
+    if data_only:
+        if (project / "src").exists():
+            contents.errors.append("A visual effect is data only: remove src/.")
+    elif not any(name.startswith("src/") for name in contents.files):
         contents.errors.append("src/ is empty: the plugin's code (and a theme's files) go there.")
     if len(contents.files) > MAX_PACKAGE_FILES:
         contents.errors.append(f"More than {MAX_PACKAGE_FILES} files.")

@@ -17,6 +17,11 @@ says which SDK versions it was written for.
   them are optional. The hub must accept the same fields before a plugin that uses them can be published;
   `tests/data/hub-manifest-schema.json` holds the schema it has to serve.
 
+- Visual effects: the type `effect`, for decoration of the panel's pages (snow, leaves). It is data only, so its manifest
+  has no entry points, permissions, settings, destinations or requirements, and its package holds `assets/effect.json`,
+  the pictures it names and the texts about it. `sudoo_plugin_sdk.effect` has the format's checks, `validate` applies
+  them, and `sudoo-plugin new effect <id>` writes a starter. In the manifest's JSON Schema `entry_points` is no longer
+  required: it is checked by type.
 - `FailureHelperError` takes `usage`, so that a question that failed is charged for what it used. `FailureErrorCode` is
   exported from `sudoo_plugin_sdk.plugins`.
 

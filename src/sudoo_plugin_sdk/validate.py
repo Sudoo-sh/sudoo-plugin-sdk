@@ -5,6 +5,8 @@ structure      what goes into the package, forbidden files, sizes, README / LICE
 groups         the manifest `type` has its entry-point group; every group is one the panel knows
 permissions    each group's required permissions are asked for; nothing is asked for that no group uses;
                themes ask for none
+effect         a visual effect (type "effect"): its description and pictures pass the panel's own checks, and the
+               package holds nothing else
 pyproject      [project.entry-points] and the version agree with manifest.json; no dependency the panel refuses
 code           (unless --no-import) every entry point imports and has its interface's methods; themes pass
                the theme checks (tokens, logo, e-mail accent)
@@ -27,9 +29,10 @@ from typing import Any
 from pydantic import ValidationError
 
 from sudoo_plugin_sdk import __version__, plugins
+from sudoo_plugin_sdk.effect import DESCRIPTION, EffectRefused, check_png, image_names, parse_effect
 from sudoo_plugin_sdk.groups import BY_NAME, BY_TYPE
 from sudoo_plugin_sdk.installable import dependency_errors
-from sudoo_plugin_sdk.manifest import Manifest, ManifestError, load_manifest, satisfies
+from sudoo_plugin_sdk.manifest import DATA_ONLY_TYPES, Manifest, ManifestError, load_manifest, satisfies
 from sudoo_plugin_sdk.package import collect
 from sudoo_plugin_sdk.plugins.base import SudooPlugin
 from sudoo_plugin_sdk.theme import Theme, check_logo_svg
@@ -112,12 +115,15 @@ def validate(project: Path, *, import_code: bool = True) -> Report:
     report.manifest = manifest
 
     _structure(project, manifest, report)
-    _groups_and_permissions(manifest, report)
-    _pyproject(project, manifest, report)
-    _dependencies(project, report)
-    if import_code:
-        _code(project, manifest, report)
-    _scan(project, report)
+    if manifest.type == "effect":
+        _effect(project, manifest, report)
+    else:
+        _groups_and_permissions(manifest, report)
+        _pyproject(project, manifest, report)
+        _dependencies(project, report)
+        if import_code:
+            _code(project, manifest, report)
+        _scan(project, report)
     if not satisfies(__version__, manifest.sdk_version):
         report.errors.append(
             f"sdk_version {manifest.sdk_version!r} does not include this SDK ({__version__}): a panel with it refuses "
@@ -144,12 +150,44 @@ def _structure(project: Path, manifest: Manifest, report: Report) -> None:
         report.warnings.append(f"No LICENSE file next to the manifest's licence ({manifest.license}).")
     if not any(name.upper().startswith("CHANGELOG") for name in names):
         report.warnings.append("No CHANGELOG: the hub asks what changed in each version.")
-    if not (project / "tests").is_dir():
+    data_only = manifest.type in DATA_ONLY_TYPES
+    if not data_only and not (project / "tests").is_dir():
         report.warnings.append("No tests/ folder: reviewers look for tests.")
-    if "pyproject.toml" not in names:
+    if not data_only and "pyproject.toml" not in names:
         report.warnings.append("No pyproject.toml: the panel installs the plugin's dependencies from it.")
     if manifest.icon and manifest.icon.endswith(".svg") and (project / manifest.icon).is_file():
         report.errors.extend(f"{manifest.icon}: {p}" for p in check_logo_svg((project / manifest.icon).read_bytes()))
+
+
+def _effect(project: Path, manifest: Manifest, report: Report) -> None:
+    """Check a visual effect: its description, its pictures, and that nothing else is in the package.
+
+    Args:
+        project: The plugin's folder.
+        manifest: The plugin's manifest.
+        report: The report to add to.
+    """
+    files = collect(project, manifest).files
+    if DESCRIPTION not in files:
+        report.errors.append(f"A visual effect needs {DESCRIPTION}.")
+        return
+    try:
+        pictures = {f"assets/{name}" for name in image_names(parse_effect(files[DESCRIPTION].read_bytes()))}
+    except EffectRefused as error:
+        report.errors.append(f"{DESCRIPTION}: {error}")
+        return
+    for name in sorted(pictures):
+        if name not in files:
+            report.errors.append(f"{name} is named in {DESCRIPTION} but is not in the project.")
+            continue
+        try:
+            check_png(name, files[name].read_bytes())
+        except EffectRefused as error:
+            report.errors.append(str(error))
+    expected = {DESCRIPTION, *pictures, manifest.icon, *manifest.screenshots, manifest.long_description_file}
+    for name in sorted(files):
+        if name.startswith("assets/") and name not in expected:
+            report.errors.append(f"{name} is not used by the effect; a visual effect holds nothing else.")
 
 
 def _groups_and_permissions(manifest: Manifest, report: Report) -> None:

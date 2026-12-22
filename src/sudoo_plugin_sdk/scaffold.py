@@ -5,6 +5,8 @@
       src/<module>/__init__.py  src/<module>/plugin.py   (+ tokens.css, logo.svg for a theme)
       tests/test_plugin.py
 
+A visual effect is data only: manifest.json, assets/effect.json and the texts about it, with a test of the description.
+
 The class in plugin.py is written from the interface of the group: every method is there, raising
 NotImplementedError until you fill it in. A theme is complete at once (a starter palette and logo).
 """
@@ -25,7 +27,7 @@ from typing import Any
 
 from sudoo_plugin_sdk import __version__, context, plugins
 from sudoo_plugin_sdk.groups import BY_TYPE
-from sudoo_plugin_sdk.manifest import PLUGIN_ID, PLUGIN_TYPES, SCHEMA_URL, Manifest
+from sudoo_plugin_sdk.manifest import DATA_ONLY_TYPES, PLUGIN_ID, PLUGIN_TYPES, SCHEMA_URL, Manifest
 from sudoo_plugin_sdk.plugins import core, failures, planned
 from sudoo_plugin_sdk.validate import protocol_methods
 
@@ -263,7 +265,8 @@ def manifest_for(plugin_type: str, names: Names, author: str) -> dict[str, Any]:
     Returns:
         The manifest as a dictionary, checked against the `Manifest` model.
     """
-    group = BY_TYPE[plugin_type]
+    data_only = plugin_type in DATA_ONLY_TYPES
+    group = None if data_only else BY_TYPE[plugin_type]
     data: dict[str, Any] = {
         "$schema": SCHEMA_URL,
         "id": names.plugin_id,
@@ -272,16 +275,19 @@ def manifest_for(plugin_type: str, names: Names, author: str) -> dict[str, Any]:
         "sdk_version": sdk_requirement(),
         "min_sudoo_version": "2.0.0",
         "author": {"name": author},
-        "description": f"{group.description}.",
+        "description": f"{group.description}." if group else "A visual effect for the panel's pages.",
         "long_description_file": "README.md",
         "license": "MIT",
         "type": plugin_type,
         "tags": [plugin_type.replace("_", "-")],
-        "entry_points": {group.name: {names.entry: f"{names.module}.plugin:{names.class_name}"}},
-        "settings": [],
-        "permissions": sorted(group.needs),
         "tier": "free",
     }
+    if group:
+        data |= {
+            "entry_points": {group.name: {names.entry: f"{names.module}.plugin:{names.class_name}"}},
+            "settings": [],
+            "permissions": sorted(group.needs),
+        }
     Manifest.model_validate(data)  # what we write must be valid
     return data
 
@@ -393,6 +399,61 @@ uv run sudoo-plugin pack     # dist/{plugin_id}-0.1.0.sudoo
 MIT, see LICENSE.md.
 """
 
+EFFECT_README = """# {title}
+
+{description}
+
+A visual effect for [Sudoo.sh](https://sudoo.sh), built with the Sudoo.sh plugin SDK. It is data only: the panel draws
+what `assets/effect.json` describes.
+
+## Develop
+
+```bash
+uvx --from sudoo-plugin-sdk sudoo-plugin validate # what the hub and the panel check
+uvx --from sudoo-plugin-sdk sudoo-plugin pack     # dist/{plugin_id}-0.1.0.sudoo
+```
+
+## Licence
+
+MIT, see LICENSE.md.
+"""
+
+EFFECT_TEST = """from pathlib import Path
+
+from sudoo_plugin_sdk.effect import parse_effect
+
+
+def test_the_description_is_accepted() -> None:
+    parse_effect((Path(__file__).parent.parent / "assets" / "effect.json").read_bytes())
+"""
+
+
+def effect_for(names: Names) -> dict[str, Any]:
+    """Make the description of a new visual effect: light, slow dots that settle softly.
+
+    Args:
+        names: The names of the project.
+
+    Returns:
+        The description.
+    """
+    return {
+        "format": 1,
+        "name": {"en": names.title[:60], "ar": names.title[:60]},
+        "particles": [
+            {
+                "shape": "dot",
+                "size": [2, 8],
+                "speed": [18, 60],
+                "density": 50,
+                "sway": 8,
+                "colours": {"light": ["#a8bed9"], "dark": ["#eef5ff"]},
+            }
+        ],
+        "settle": {"on": True, "height": 4, "colours": {"light": ["#ffffff"], "dark": ["#fafdff"]}},
+    }
+
+
 CHANGELOG = """# Changelog
 
 ## 0.1.0
@@ -455,6 +516,22 @@ def scaffold(plugin_type: str, plugin_id: str, target: Path, *, author: str = "Y
         raise ScaffoldError(f"{target} exists and is not empty.")
     names = names_for(plugin_id)
     manifest = manifest_for(plugin_type, names, author)
+    if plugin_type in DATA_ONLY_TYPES:
+        _write(
+            {
+                target / "manifest.json": json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+                target / "assets" / "effect.json": json.dumps(effect_for(names), indent=2, ensure_ascii=False) + "\n",
+                target
+                / "README.md": EFFECT_README.format(
+                    title=names.title, description=manifest["description"], plugin_id=plugin_id
+                ),
+                target / "CHANGELOG.md": CHANGELOG,
+                target / "LICENSE.md": LICENSE.format(year=year, author=author),
+                target / ".gitignore": GITIGNORE,
+                target / "tests" / "test_effect.py": EFFECT_TEST,
+            }
+        )
+        return target
     package = target / "src" / names.module
     files: dict[Path, str] = {
         target / "manifest.json": json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
@@ -481,7 +558,16 @@ def scaffold(plugin_type: str, plugin_id: str, target: Path, *, author: str = "Y
         files[package / "logo.svg"] = assets.joinpath("logo.svg").read_text(encoding="utf-8")
     else:
         files[package / "plugin.py"] = render_plugin_class(plugin_type, names)
+    _write(files)
+    return target
+
+
+def _write(files: dict[Path, str]) -> None:
+    """Write the files of a new project, making their folders.
+
+    Args:
+        files: The text of each file.
+    """
     for path, text in files.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    return target

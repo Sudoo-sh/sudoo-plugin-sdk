@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sudoo_plugin_sdk.manifest import PLUGIN_TYPES
+from sudoo_plugin_sdk.manifest import DATA_ONLY_TYPES, PLUGIN_TYPES
 
 
 @dataclass(frozen=True)
@@ -93,7 +93,7 @@ BY_TYPE: dict[str, Group] = {group.type: group for group in GROUPS}
 # The groups by entry-point group name, including the extra groups.
 BY_NAME: dict[str, Group] = {group.name: group for group in GROUPS} | EXTRA_GROUPS
 
-assert set(BY_TYPE) == set(PLUGIN_TYPES)  # noqa: S101 - every manifest type has a group
+assert set(BY_TYPE) | DATA_ONLY_TYPES == set(PLUGIN_TYPES)  # noqa: S101 - every type with code has a group
 
 # A theme is data: colours, a logo and an e-mail accent. It never needs a permission.
 # Permissions a theme needs: none, because a theme is data (colours, a logo and an e-mail accent).
