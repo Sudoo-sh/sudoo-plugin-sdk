@@ -1,8 +1,8 @@
 """The interface of every plugin group, and the SudooPlugin base class.
 
 Groups the panel loads today: Exposure, AddonSource, UpdateTrigger, Storage, Authenticator, SecondFactor, Mailer,
-RateLimiter, McpServer, FailureHelper. Planned for Sudoo.sh 2.0: BackupDestination, NotificationChannel, InstanceHook, DashboardWidget,
-WebPage, BackgroundTask, Theme (sudoo_plugin_sdk.theme), ApiAccess, ApiRoutes, Extension.
+RateLimiter, McpServer, FailureHelper. Planned for Sudoo.sh 2.0: BackupDestination, NotificationChannel, InstanceHook,
+DashboardWidget, WebPage, BackgroundTask, Theme (sudoo_plugin_sdk.theme), ApiAccess, ApiRoutes, Extension.
 
 This file only re-exports the names from base.py, core.py, failures.py and planned.py.
 """
@@ -28,6 +28,7 @@ from sudoo_plugin_sdk.plugins.failures import (
     BranchFiles,
     CommitInfo,
     FailureAnswer,
+    FailureErrorCode,
     FailureEvidence,
     FailureHelper,
     FailureHelperError,
@@ -84,6 +85,7 @@ __all__ = [
     "Exposure",
     "Extension",
     "FailureAnswer",
+    "FailureErrorCode",
     "FailureEvidence",
     "FailureHelper",
     "FailureHelperError",

@@ -317,17 +317,20 @@ class FailureHelperError(Exception):
 
     Attributes:
         code: What went wrong.
+        usage: What the plugin counted before it failed: a failed question is charged too. None: only the panel's count.
     """
 
-    def __init__(self, code: FailureErrorCode, message: str = "") -> None:
+    def __init__(self, code: FailureErrorCode, message: str = "", *, usage: TokenUsage | None = None) -> None:
         """Create the error.
 
         Args:
             code: What went wrong.
             message: A note for the log. Never put a provider's text or a secret in it.
+            usage: The tokens the plugin counted for the whole question, or None.
         """
         super().__init__(message or code)
         self.code: FailureErrorCode = code
+        self.usage: TokenUsage | None = usage
 
 
 @runtime_checkable

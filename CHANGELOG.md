@@ -4,7 +4,7 @@ All notable changes to the Sudoo.sh plugin SDK. Versions follow [semver](https:/
 version may change an interface; from 1.0.0 only a major version does. A plugin's `sdk_version` in manifest.json
 says which SDK versions it was written for.
 
-## [Unreleased]
+## 0.2.0 - not released yet
 
 ### Added
 
@@ -17,8 +17,17 @@ says which SDK versions it was written for.
   them are optional. The hub must accept the same fields before a plugin that uses them can be published;
   `tests/data/hub-manifest-schema.json` holds the schema it has to serve.
 
+- `FailureHelperError` takes `usage`, so that a question that failed is charged for what it used. `FailureErrorCode` is
+  exported from `sudoo_plugin_sdk.plugins`.
+
 ### Changed
 
+- `sudoo-plugin validate` reports as errors what makes a panel refuse a plugin: an SDK range it cannot read
+  (`<1.0` instead of `<1.0.0`) or that leaves out this SDK, `[project.optional-dependencies]`, `requirements*.txt` with
+  packages, and any dependency but the SDK.
+- `testing.FakeInstances`, `FakeJobs` and `FakeDocs` answer in the panel's own shapes: `odoo.version`, `git.branch` and
+  `settings` in an instance, sections with `pages` in the documentation, `html` instead of `text` in a page. Tests that read
+  the old flat fields have to change.
 - `sudoo.mcp` is no longer marked as planned: panels serve it at `/mcp`.
 
 ### Documentation

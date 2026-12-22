@@ -17,7 +17,7 @@ for every Git branch on your own server:
 
 | | |
 | :--- | :--- |
-| Package | `sudoo-plugin-sdk` (import `sudoo_plugin_sdk`), version 0.1.1 |
+| Package | `sudoo-plugin-sdk` (import `sudoo_plugin_sdk`), version 0.2.0 |
 | Command | `sudoo-plugin` |
 | Python | 3.12 or newer (CI runs 3.12 and 3.14) |
 | Depends on | pydantic, email-validator, cryptography, httpx; pytest for `sudoo-plugin test` (extra `test`) |
@@ -67,10 +67,10 @@ pip install "sudoo-plugin-sdk[test]"
 
 ```toml
 [project]
-dependencies = ["sudoo-plugin-sdk>=0.1.0,<1.0.0"]
+dependencies = ["sudoo-plugin-sdk>=0.2.0,<1.0.0"]
 
 [dependency-groups]
-dev = ["sudoo-plugin-sdk[test]>=0.1.0,<1.0.0", "pytest>=9.2.0"]
+dev = ["sudoo-plugin-sdk[test]>=0.2.0,<1.0.0", "pytest>=9.2.0"]
 ```
 
 **From Git (an unreleased commit)**
@@ -154,7 +154,7 @@ port of the hub's model; a test compares its JSON Schema with a copy of the hub'
   "id": "com.example.webhook-alerts",
   "name": "Webhook alerts",
   "version": "1.0.0",
-  "sdk_version": ">=0.1.0,<1.0.0",
+  "sdk_version": ">=0.2.0,<1.0.0",
   "min_sudoo_version": "2.0.0",
   "author": {"name": "Example Ltd", "email": "plugins@example.com", "url": "https://example.com"},
   "description": "Posts the panel's alerts to a chat webhook.",
@@ -174,7 +174,7 @@ port of the hub's model; a test compares its JSON Schema with a copy of the hub'
 | :--- | :--- |
 | `id` | Reverse domain, lower case, 3 to 7 parts: `com.example.webhook-alerts` |
 | `version`, `min_sudoo_version`, `max_sudoo_version` | semver (`1.2.0`, `2.0.0-rc.1`); max not lower than min |
-| `sdk_version` | A specifier: `>=0.1.0,<1.0.0` |
+| `sdk_version` | A specifier: `>=0.2.0,<1.0.0` |
 | `type` | One of `auth`, `second_factor`, `mailer`, `exposure`, `update_trigger`, `addon_source`, `storage`, `rate_limiter`, `backup`, `notification`, `instance_hook`, `dashboard_widget`, `web_page`, `background_task`, `theme`, `api`, `mcp`, `failure_helper`, `extension` |
 | `entry_points` | `{"sudoo.<group>": {"<name>": "module.path:Class"}}`, at least one, and the same as `[project.entry-points]` in `pyproject.toml` |
 | `settings` | `string`, `integer`, `number`, `boolean`, `secret` (never a default) or `choice` (with `choices`); keys unique. Optional: `label_ar`, `description_ar` (Arabic), `minimum` and `maximum` (numbers), `max_length` (texts, up to 4000), `required` |
