@@ -18,6 +18,7 @@ import builtins
 import copy
 import itertools
 import logging
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,8 +36,22 @@ from sudoo_plugin_sdk.context import (
     Unsubscribe,
 )
 from sudoo_plugin_sdk.manifest import Manifest
+from sudoo_plugin_sdk.plugins.failures import (
+    FileEntry,
+    FileMatch,
+    FileText,
+    HttpRequest,
+    HttpResponse,
+    ProgressStep,
+    RunLimits,
+    RunStopped,
+    RunUsage,
+    StopReason,
+)
 
 __all__ = [
+    "FakeFiles",
+    "FakeRun",
     "FakeServices",
     "MemorySecrets",
     "MemoryStorage",
@@ -115,6 +130,10 @@ class _Recorder:
         self._calls.append(Call(self._service, method, caller.name, arguments))
 
 
+# The settings of an instance, as in the panel's answers, with the values a fake instance starts with.
+_SETTINGS: dict[str, Any] = {"auto_update": False, "auto_upgrade": False, "auto_pause": False, "delete_after_days": 0}
+
+
 class FakeInstances(_Recorder):
     """Fake instance service, in memory."""
 
@@ -133,24 +152,45 @@ class FakeInstances(_Recorder):
         self._events = events
 
     def add(self, name: str, **fields: Any) -> Resource:
-        """Put an instance in the fake panel.
+        """Put an instance in the fake panel, in the shape of the panel's own answers.
 
         Example: add("sales-main", branch="main", version="19.0").
 
         Args:
             name: The instance's name.
-            **fields: Fields that replace the defaults.
+            **fields: `branch`, `repo`, `version`, `edition`, `database`, `project` (an id) and the names of `settings` go
+                to their place in the resource; any other field replaces the default of that name.
 
         Returns:
             The stored resource.
         """
+        fields = dict(fields)
+        project = fields.pop("project", None)
+        if isinstance(project, str):
+            project = {"id": project, "name": project, "links": {"self": f"/api/v1/projects/{project}"}}
         resource: Resource = {
             "name": name,
             "status": "running",
-            "branch": "main",
-            "version": "19.0",
-            "edition": "community",
+            "stage": "development",
+            "project": project,
             "url": f"https://{name}.example.test",
+            "odoo": {
+                "version": fields.pop("version", "19.0"),
+                "edition": fields.pop("edition", "community"),
+                "database": fields.pop("database", name.replace("-", "_")),
+            },
+            "git": {
+                "repository": fields.pop("repo", None),
+                "branch": fields.pop("branch", "main"),
+                "branch_deleted_on_github": False,
+                "commit": None,
+            },
+            "settings": {key: fields.pop(key, default) for key, default in _SETTINGS.items()},
+            "usage": {"cpu_percent": 0, "memory_bytes": 0},
+            "update_failure": None,
+            "created_at": "2026-01-01T00:00:00Z",
+            "current_job": None,
+            "links": {"self": f"/api/v1/instances/{name}"},
         } | fields
         self.items[name] = resource
         return resource
@@ -218,7 +258,12 @@ class FakeInstances(_Recorder):
         self._record("plan", caller, repo=repo, branch=branch, name=name, from_backup=from_backup)
         _need(caller, "instances.create")
         chosen = name or branch.replace("/", "-").lower()
-        return {"name": chosen, "database": chosen.replace("-", "_"), "quota_ok": True, "from_backup": from_backup}
+        return {
+            "name": chosen,
+            "database": chosen.replace("-", "_"),
+            "defaults": {"delete_after_days": 30, "auto_update": True, "auto_upgrade": True, "auto_pause": True},
+            "production": {"limit": 1, "instances": [], "refusal": None},
+        }
 
     def quota(self, caller: Caller) -> Resource:
         """Read the quota; needs instances.view.
@@ -227,11 +272,24 @@ class FakeInstances(_Recorder):
             caller: Who asks.
 
         Returns:
-            The number used and a limit of 0.
+            The numbers in use. The limits are None: no limit.
         """
         self._record("quota", caller)
         _need(caller, "instances.view")
-        return {"used": len(self.items), "limit": 0}
+        running = [item for item in self.items.values() if item["status"] == "running"]
+        return {
+            "running": len(running),
+            "running_production": len([item for item in running if item["stage"] == "production"]),
+            "max_running": None,
+            "running_own": 0,
+            "max_running_own": None,
+            "instances": len(self.items),
+            "max_instances": None,
+            "own_instances": 0,
+            "max_instances_per_user": None,
+            "cooldown_minutes": None,
+            "next_creation_at": None,
+        }
 
     def create(self, caller: Caller, fields: Mapping[str, Any]) -> Resource:
         """Create an instance and emit "instance.created"; needs instances.create.
@@ -268,8 +326,10 @@ class FakeInstances(_Recorder):
         """
         self._record("change", caller, name=name, fields=dict(fields))
         _need(caller, "instances.update")
-        self._find(name).update(fields)
-        return copy.deepcopy(self.items[name])
+        found = self._find(name)
+        for key, value in fields.items():
+            (found["settings"] if key in _SETTINGS else found)[key] = value
+        return copy.deepcopy(found)
 
     def run(self, caller: Caller, name: str, action: str, fields: Mapping[str, Any] | None = None) -> Resource:
         """Run an action; the permission depends on the action.
@@ -361,7 +421,23 @@ class FakeJobs(_Recorder):
     def start(self, kind: str, instance: str, status: str = "success") -> Resource:
         """A job the fake panel ran (finished at once, with `status`)."""
         job_id = f"job{next(self._ids):04d}"
-        self.items[job_id] = {"id": job_id, "kind": kind, "instance": instance, "status": status, "log": ""}
+        self.items[job_id] = {
+            "id": job_id,
+            "instance": instance,
+            "action": kind.replace("-", " ").capitalize(),
+            "kind": kind,
+            "status": status,
+            "progress_percent": 100,
+            "requested_by": "test",
+            "started_at": "2026-01-01T00:00:00Z",
+            "finished_at": "2026-01-01T00:00:01Z",
+            "steps": [],
+            "notes": [],
+            "error": None,
+            "failure": None,
+            "links": {"self": f"/api/v1/jobs/{job_id}", "instance": f"/api/v1/instances/{instance}"},
+            "log": "",
+        }
         return copy.deepcopy(self.items[job_id])
 
     def _find(self, job_id: str) -> Resource:
@@ -566,16 +642,17 @@ class FakeDocs(_Recorder):
         self.pages: dict[str, str] = {}
 
     def list(self, caller: Caller) -> list[Resource]:
-        """List the pages.
+        """List the pages by section, as the panel does. The fake has one section.
 
         Args:
             caller: Who asks.
 
         Returns:
-            The paths, sorted.
+            The sections, each with a `title` and its `pages` (`path` and `title`); empty without pages.
         """
         self._record("list", caller)
-        return [{"path": path} for path in sorted(self.pages)]
+        pages = [{"path": path, "title": path} for path in sorted(self.pages)]
+        return [{"title": "Guides", "pages": pages}] if pages else []
 
     def get(self, caller: Caller, path: str) -> Resource:
         """Read one page.
@@ -585,7 +662,7 @@ class FakeDocs(_Recorder):
             path: The page's path.
 
         Returns:
-            The path and the text.
+            The `path`, the `title`, the `html` (what `pages` holds) and the `headings`.
 
         Raises:
             ServiceError: With status 404 when there is no such page.
@@ -593,7 +670,7 @@ class FakeDocs(_Recorder):
         self._record("get", caller, path=path)
         if path not in self.pages:
             raise ServiceError(404, "Not found", f"No page {path}.")
-        return {"path": path, "text": self.pages[path]}
+        return {"path": path, "title": path, "html": self.pages[path], "headings": []}
 
 
 class FakeServer(_Recorder):
@@ -956,3 +1033,181 @@ def make_context(
         secrets=MemorySecrets() if "secrets" in granted else None,
         mail=Outbox() if "mail.send" in granted else None,
     )
+
+
+class FakeFiles:
+    """The files of a branch, from a dictionary of paths and texts."""
+
+    def __init__(self, run: FakeRun, files: Mapping[str, str]) -> None:
+        """Keep the files.
+
+        Args:
+            run: The run that counts the calls.
+            files: The text of each file by its path.
+        """
+        self._run = run
+        self._files = dict(files)
+
+    def list(self, path: str = "") -> builtins.list[FileEntry]:
+        """List a folder.
+
+        Args:
+            path: The folder; "" for the top.
+
+        Returns:
+            Its files and folders.
+        """
+        self._run.count_file_call()
+        prefix = f"{path.rstrip('/')}/" if path else ""
+        found: dict[str, FileEntry] = {}
+        for name in sorted(self._files):
+            if name.startswith(prefix):
+                first, _, rest = name[len(prefix) :].partition("/")
+                found[first] = FileEntry(prefix + first, "folder" if rest else "file")
+        return builtins.list(found.values())
+
+    def read(self, path: str, start: int = 1, lines: int = 200) -> FileText:
+        """Read lines of a file.
+
+        Args:
+            path: The file.
+            start: The first line.
+            lines: How many lines.
+
+        Returns:
+            The lines.
+
+        Raises:
+            ServiceError: With status 404 when there is no such file.
+        """
+        self._run.count_file_call()
+        if path not in self._files:
+            raise ServiceError(404, "Not found", "This file does not exist in the branch.")
+        every = self._files[path].splitlines()
+        return FileText(path, start, tuple(every[start - 1 : start - 1 + lines]), len(every))
+
+    def search(self, text: str, path: str = "", regex: bool = False, max_results: int = 50) -> tuple[FileMatch, ...]:
+        """Search the files, ignoring case.
+
+        Args:
+            text: What to look for.
+            path: Only paths that start with this text.
+            regex: True when `text` is a regular expression.
+            max_results: The most lines to return.
+
+        Returns:
+            The lines that match.
+        """
+        self._run.count_file_call()
+        pattern = re.compile(text if regex else re.escape(text), re.IGNORECASE)
+        found = [
+            FileMatch(name, number, line)
+            for name in sorted(self._files)
+            if name.startswith(path)
+            for number, line in enumerate(self._files[name].splitlines(), 1)
+            if pattern.search(line)
+        ]
+        return tuple(found[:max_results])
+
+
+class FakeRun:
+    """A `FailureRun` for tests: files from a dictionary, answers from a function, no network.
+
+    Attributes:
+        caller: The person who asks.
+        question: What the person typed.
+        language: "en" or "ar".
+        limits: What the question may use.
+        files: The branch's files.
+        requests: The requests sent, as (destination, request) pairs.
+        steps: The progress steps told.
+        stop: Set it to a reason to end the run at the next call.
+    """
+
+    def __init__(
+        self,
+        files: Mapping[str, str] | None = None,
+        respond: Callable[[str, HttpRequest], HttpResponse] | None = None,
+        *,
+        question: str = "",
+        language: str = "en",
+        limits: RunLimits | None = None,
+        caller: Caller | None = None,
+    ) -> None:
+        """Create the run.
+
+        Args:
+            files: The text of each file by its path.
+            respond: Called with the destination's name and the request; returns the answer.
+            question: What the person typed.
+            language: "en" or "ar".
+            limits: What the question may use; the panel's defaults when None.
+            caller: The person who asks; a developer named sam when None.
+        """
+        self.caller = caller or person("instances.view", "instances.logs", "instances.update")
+        self.question = question
+        self.language = language
+        self.limits = limits or RunLimits(seconds=180, tokens=60_000, requests=15, file_calls=60)
+        self.files = FakeFiles(self, files or {})
+        self.requests: list[tuple[str, HttpRequest]] = []
+        self.steps: list[ProgressStep] = []
+        self.stop: StopReason | None = None
+        self._respond = respond
+        self._file_calls = 0
+
+    def used(self) -> RunUsage:
+        """Tell what was used.
+
+        Returns:
+            The requests and file calls counted so far.
+        """
+        return RunUsage(requests=len(self.requests), file_calls=self._file_calls)
+
+    def count_file_call(self) -> None:
+        """Count one file call.
+
+        Raises:
+            RunStopped: When the limit is reached or the run was stopped.
+        """
+        self.check()
+        if self._file_calls >= self.limits.file_calls:
+            raise RunStopped("files")
+        self._file_calls += 1
+
+    def transport(self, name: str) -> Callable[[HttpRequest], HttpResponse]:
+        """Open the way to a destination.
+
+        Args:
+            name: The destination's name.
+
+        Returns:
+            What records each request and answers it with `respond`.
+        """
+
+        def send(request: HttpRequest) -> HttpResponse:
+            self.check()
+            if len(self.requests) >= self.limits.requests:
+                raise RunStopped("requests")
+            self.requests.append((name, request))
+            if self._respond is None:
+                raise OSError("no answer was given to FakeRun")
+            return self._respond(name, request)
+
+        return send
+
+    def progress(self, step: ProgressStep) -> None:
+        """Record a progress step.
+
+        Args:
+            step: What the helper does now.
+        """
+        self.steps.append(step)
+
+    def check(self) -> None:
+        """End the run when `stop` is set.
+
+        Raises:
+            RunStopped: With that reason.
+        """
+        if self.stop is not None:
+            raise RunStopped(self.stop)

@@ -180,9 +180,9 @@ def test_requirements_as_bare_ids_or_objects() -> None:
     assert [(r.id, r.version) for r in manifest.requires] == [("com.sudoo.api", None), ("com.sudoo.mcp", ">=1.0.0")]
 
 
-def test_fourteen_permissions_each_described() -> None:
-    """Test: fourteen permissions each described."""
-    assert len(PERMISSIONS) == 14
+def test_fifteen_permissions_each_described() -> None:
+    """Test: fifteen permissions each described."""
+    assert len(PERMISSIONS) == 15
     assert set(PERMISSIONS) == set(PERMISSION_DESCRIPTIONS)
 
 

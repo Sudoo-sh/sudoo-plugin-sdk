@@ -132,3 +132,19 @@ def test_caller() -> None:
     """Test: caller."""
     caller = Caller("api:ci", frozenset({"instances.view"}), via="token", token_id="t1")
     assert caller.can("instances.view") and not caller.can("instances.delete")
+
+
+def test_the_fakes_answer_in_the_panels_shapes() -> None:
+    """Checked by hand against a panel's answers: plugins read these fields from both."""
+    services = FakeServices()
+    caller = person("instances.view", "instances.update")
+    services.instances.add("shop-dev", branch="dev", version="18.0", stage="staging", project="shop", auto_update=True)
+    found = services.instances.get(caller, "shop-dev")
+    assert found["odoo"] == {"version": "18.0", "edition": "community", "database": "shop_dev"}
+    assert found["git"]["branch"] == "dev" and found["stage"] == "staging" and found["project"]["id"] == "shop"
+    changed = services.instances.change(caller, "shop-dev", {"auto_update": False, "stage": "development"})
+    assert changed["settings"]["auto_update"] is False and changed["stage"] == "development"
+    assert services.instances.quota(caller)["instances"] == 1
+    services.docs.pages["docs/A.md"] = "<h1>A</h1>"
+    assert services.docs.list(caller) == [{"title": "Guides", "pages": [{"path": "docs/A.md", "title": "docs/A.md"}]}]
+    assert services.docs.get(caller, "docs/A.md")["html"] == "<h1>A</h1>"

@@ -7,7 +7,7 @@ This file holds the version of the SDK (`__version__`) and re-exports the names 
     from sudoo_plugin_sdk.testing import make_context
 """
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 from sudoo_plugin_sdk.context import Caller, PluginContext, PluginSettings, ServiceError, Services
 from sudoo_plugin_sdk.manifest import Manifest, load_manifest

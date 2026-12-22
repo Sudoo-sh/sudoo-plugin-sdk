@@ -5,7 +5,7 @@ structure      what goes into the package, forbidden files, sizes, README / LICE
 groups         the manifest `type` has its entry-point group; every group is one the panel knows
 permissions    each group's required permissions are asked for; nothing is asked for that no group uses;
                themes ask for none
-pyproject      [project.entry-points] and the version agree with manifest.json
+pyproject      [project.entry-points] and the version agree with manifest.json; no dependency the panel refuses
 code           (unless --no-import) every entry point imports and has its interface's methods; themes pass
                the theme checks (tokens, logo, e-mail accent)
 scan           the hub's static scan: dynamic code execution and shell calls are flagged for the reviewer
@@ -28,6 +28,7 @@ from pydantic import ValidationError
 
 from sudoo_plugin_sdk import __version__, plugins
 from sudoo_plugin_sdk.groups import BY_NAME, BY_TYPE
+from sudoo_plugin_sdk.installable import dependency_errors
 from sudoo_plugin_sdk.manifest import Manifest, ManifestError, load_manifest, satisfies
 from sudoo_plugin_sdk.package import collect
 from sudoo_plugin_sdk.plugins.base import SudooPlugin
@@ -113,13 +114,14 @@ def validate(project: Path, *, import_code: bool = True) -> Report:
     _structure(project, manifest, report)
     _groups_and_permissions(manifest, report)
     _pyproject(project, manifest, report)
+    _dependencies(project, report)
     if import_code:
         _code(project, manifest, report)
     _scan(project, report)
     if not satisfies(__version__, manifest.sdk_version):
-        report.warnings.append(
-            f"sdk_version {manifest.sdk_version!r} does not include this SDK ({__version__}); check the interfaces "
-            "you use against the CHANGELOG."
+        report.errors.append(
+            f"sdk_version {manifest.sdk_version!r} does not include this SDK ({__version__}): a panel with it refuses "
+            "the plugin. Check the interfaces you use against the CHANGELOG."
         )
     return report
 
@@ -231,6 +233,22 @@ def _pyproject(project: Path, manifest: Manifest, report: Report) -> None:
     version = project_table.get("version")
     if version is not None and version != manifest.version:
         report.errors.append(f"pyproject.toml says version {version}, manifest.json says {manifest.version}.")
+
+
+def _dependencies(project: Path, report: Report) -> None:
+    """Check the dependencies the way a panel does before it installs the plugin.
+
+    Args:
+        project: The plugin's folder.
+        report: The report to add to.
+    """
+    files: dict[str, str] = {}
+    for path in [project / "pyproject.toml", *project.glob("requirements*.txt")]:
+        if path.is_file():
+            files[path.name] = path.read_text(encoding="utf-8", errors="replace")
+    for error in dependency_errors(files, __version__):
+        if error not in report.errors:
+            report.errors.append(error)
 
 
 @contextlib.contextmanager

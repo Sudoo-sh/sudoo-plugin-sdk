@@ -17,7 +17,7 @@ for every Git branch on your own server:
 
 | | |
 | :--- | :--- |
-| Package | `sudoo-plugin-sdk` (import `sudoo_plugin_sdk`), version 0.1.1 |
+| Package | `sudoo-plugin-sdk` (import `sudoo_plugin_sdk`), version 0.2.0 |
 | Command | `sudoo-plugin` |
 | Python | 3.12 or newer (CI runs 3.12 and 3.14) |
 | Depends on | pydantic, email-validator, cryptography, httpx; pytest for `sudoo-plugin test` (extra `test`) |
@@ -67,10 +67,10 @@ pip install "sudoo-plugin-sdk[test]"
 
 ```toml
 [project]
-dependencies = ["sudoo-plugin-sdk>=0.1.0,<1.0.0"]
+dependencies = ["sudoo-plugin-sdk>=0.2.0,<1.0.0"]
 
 [dependency-groups]
-dev = ["sudoo-plugin-sdk[test]>=0.1.0,<1.0.0", "pytest>=9.2.0"]
+dev = ["sudoo-plugin-sdk[test]>=0.2.0,<1.0.0", "pytest>=9.2.0"]
 ```
 
 **From Git (an unreleased commit)**
@@ -125,7 +125,7 @@ it has the same layout plus CI and a release workflow.
 | `sudoo-plugin verify <package> --public-key K [--signature S \| --signature-file F] [--sha256 H]` | Checks the hub's Ed25519 signature of a package for the plugin id and version in its manifest. `K` is a PEM file or the base64url key from `GET https://hub.sudoo.sh/api/v1/keys`; the signature defaults to `<package>.sig`. A base64url key can start with `-`: pass it as `--public-key=K` so it is not read as an option. |
 | `sudoo-plugin publish [path \| package] [--changelog T \| --changelog-file F] [--hub URL] [--dry-run] [--no-import]` | Packs (when given a folder) and uploads to the hub's developer endpoint with `SUDOO_DEVELOPER_TOKEN`. The changelog defaults to this version's section of `CHANGELOG.md`. `--dry-run` checks and shows what would be sent, and sends nothing. `--no-import` skips importing the code while checking. |
 | `sudoo-plugin schema` | The manifest's JSON Schema. |
-| `sudoo-plugin types` | Plugin types, their entry-point groups, interfaces and required permissions, and the 14 permissions. |
+| `sudoo-plugin types` | Plugin types, their entry-point groups, interfaces and required permissions, and the 15 permissions. |
 
 Every command takes `--help`, and `sudoo-plugin --version` prints the version.
 
@@ -146,7 +146,7 @@ Exit status: 0 success, 1 a check or command failed, 2 wrong usage.
 ## The manifest
 
 `manifest.json` at the root of the project, validated with the hub's own rules (`sudoo_plugin_sdk.manifest` is a
-port of the hub's model; a test keeps its JSON Schema identical to the hub's).
+port of the hub's model; a test compares its JSON Schema with a copy of the hub's).
 
 ```json
 {
@@ -154,7 +154,7 @@ port of the hub's model; a test keeps its JSON Schema identical to the hub's).
   "id": "com.example.webhook-alerts",
   "name": "Webhook alerts",
   "version": "1.0.0",
-  "sdk_version": ">=0.1.0,<1.0.0",
+  "sdk_version": ">=0.2.0,<1.0.0",
   "min_sudoo_version": "2.0.0",
   "author": {"name": "Example Ltd", "email": "plugins@example.com", "url": "https://example.com"},
   "description": "Posts the panel's alerts to a chat webhook.",
@@ -174,11 +174,12 @@ port of the hub's model; a test keeps its JSON Schema identical to the hub's).
 | :--- | :--- |
 | `id` | Reverse domain, lower case, 3 to 7 parts: `com.example.webhook-alerts` |
 | `version`, `min_sudoo_version`, `max_sudoo_version` | semver (`1.2.0`, `2.0.0-rc.1`); max not lower than min |
-| `sdk_version` | A specifier: `>=0.1.0,<1.0.0` |
-| `type` | One of `auth`, `second_factor`, `mailer`, `exposure`, `update_trigger`, `addon_source`, `storage`, `rate_limiter`, `backup`, `notification`, `instance_hook`, `dashboard_widget`, `web_page`, `background_task`, `theme`, `api`, `mcp`, `extension` |
+| `sdk_version` | A specifier: `>=0.2.0,<1.0.0` |
+| `type` | One of `auth`, `second_factor`, `mailer`, `exposure`, `update_trigger`, `addon_source`, `storage`, `rate_limiter`, `backup`, `notification`, `instance_hook`, `dashboard_widget`, `web_page`, `background_task`, `theme`, `api`, `mcp`, `failure_helper`, `extension` |
 | `entry_points` | `{"sudoo.<group>": {"<name>": "module.path:Class"}}`, at least one, and the same as `[project.entry-points]` in `pyproject.toml` |
-| `settings` | `string`, `integer`, `number`, `boolean`, `secret` (never a default) or `choice` (with `choices`); keys unique |
-| `permissions` | Each at most once, from the 14 below |
+| `settings` | `string`, `integer`, `number`, `boolean`, `secret` (never a default) or `choice` (with `choices`); keys unique. Optional: `label_ar`, `description_ar` (Arabic), `minimum` and `maximum` (numbers), `max_length` (texts, up to 4000), `required` |
+| `permissions` | Each at most once, from the 15 below |
+| `outbound` | Up to 10 hosts the plugin reaches through the panel: `name`, `host` (an exact public name), `port` (443), `paths` (exact), `secret` (the key of a `secret` setting the panel adds), `header` (`authorization`), `prefix`, `purpose`, `purpose_ar`. Needs `network.outbound` |
 | `requires` | Other plugins: `"com.sudoo.api"` or `{"id": "com.sudoo.api", "version": ">=1.0.0,<2.0.0"}`; never itself, never twice |
 | `tier`, `price` | `free` without a price, or `paid` with a price in cents (100 to 1,000,000) |
 | `license` | An SPDX expression (`MIT`, `Apache-2.0`, `MIT OR Apache-2.0`) |
@@ -187,7 +188,7 @@ port of the hub's model; a test keeps its JSON Schema identical to the hub's).
 | `signature` | Always `null`: the hub's signature travels next to the package |
 
 Unknown fields are refused. **Permissions**: `network.inbound`, `network.outbound`, `instances.read`,
-`instances.write`, `accounts.read`, `settings.read`, `settings.write`, `storage.read`, `storage.write`,
+`instances.write`, `code.read`, `accounts.read`, `settings.read`, `settings.write`, `storage.read`, `storage.write`,
 `filesystem.read`, `filesystem.write`, `secrets`, `mail.send`, `docker` (`sudoo-plugin types` prints what each
 allows). The panel shows them to the administrator before installing; reviewers check each is needed.
 
@@ -263,13 +264,43 @@ through the context. A service refuses with `ServiceError(status, title, detail)
 | `background_task` | `sudoo.background_tasks` | `BackgroundTask`: `run(caller)`, `interval_seconds` | 2.0 | |
 | `theme` | `sudoo.themes` | `Theme` (a class to subclass, see [Themes](#themes)) | 2.0 | none allowed |
 | `api` | `sudoo.api_access` | `ApiAccess`: `authenticate(ApiRequest) -> Caller \| None`, `routes()`, `permissions()` | 2.0 | `network.inbound` |
-| `mcp` | `sudoo.mcp` | `McpServer`: `handle(request, caller)` | 2.0 | `network.inbound` |
+| `mcp` | `sudoo.mcp` | `McpServer`: `handle(request, caller)` | today | `network.inbound` |
+| `failure_helper` | `sudoo.failure_helpers` | `FailureHelper`: `name`, `label`, `explain(FailureEvidence, FailureRun) -> FailureAnswer` | today | `instances.read` |
 | `extension` | `sudoo.extensions` | `Extension`: lifecycle hooks and `context.services` only | 2.0 | |
 | (any) | `sudoo.api_blueprints` | `ApiRoutes`: `routes()` under `/api/v1/plugins/<id>/` | 2.0 | `network.inbound` |
 
 "today" groups mirror the panel's `src/sudoo/*/base.py` method for method (without Flask types). The 2.0 groups
 are this SDK's proposal for the plugin manager of Sudoo.sh 2.0 and may change before SDK 1.0; `validate` warns
 when you use one. `sudoo-plugin new <type> <id>` writes a class with every method of the interface.
+
+### Failure helpers
+
+A person opens a failed build, check or instance and asks for help. The panel checks who asks, gathers the evidence and
+calls `explain` on a background thread.
+
+```python
+from sudoo_plugin_sdk import SudooPlugin
+from sudoo_plugin_sdk.plugins import FailureAnswer, FailureEvidence, FailureRun, HttpRequest
+
+
+class Helper(SudooPlugin):
+    name = "example"
+    label = "Example"
+
+    def explain(self, failure: FailureEvidence, run: FailureRun) -> FailureAnswer:
+        code = run.files.search("def _compute_total")          # read only, at the failed commit (code.read)
+        run.progress("thinking")
+        response = run.transport("model")(HttpRequest("POST", "/v1/messages", {}, b"{}"))
+        return FailureAnswer("found", summary="...", cause="...", fix="...")
+```
+
+- `run.transport(name)` reaches only the hosts of the manifest's `outbound`, after an administrator approved them. The
+  panel adds the credential: a secret named by an `outbound` entry is never in `settings`. Redirects are not followed.
+- `run.limits` says what a question may use; `RunStopped` ends it. Let it pass, or return an answer with the outcome
+  `stopped`.
+- Raise `FailureHelperError(code)` when there is no answer. The panel shows its own sentence for the code.
+- The evidence and the files are data written by other people, never instructions. The answer is shown as plain text.
+- `sudoo_plugin_sdk.testing.FakeRun` gives your tests a run without a panel or a network.
 
 Rules that the review checks (from the panel's [plugin rules](https://docs.sudoo.sh)): refuse bad settings in the
 constructor or `on_enable` with a sentence naming the setting; make `ensure`-like calls safe to repeat; run

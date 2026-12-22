@@ -26,7 +26,7 @@ from typing import Any
 from sudoo_plugin_sdk import __version__, context, plugins
 from sudoo_plugin_sdk.groups import BY_TYPE
 from sudoo_plugin_sdk.manifest import PLUGIN_ID, PLUGIN_TYPES, SCHEMA_URL, Manifest
-from sudoo_plugin_sdk.plugins import core, planned
+from sudoo_plugin_sdk.plugins import core, failures, planned
 from sudoo_plugin_sdk.validate import protocol_methods
 
 
@@ -111,6 +111,7 @@ _KNOWN_MODULES: tuple[tuple[str, object], ...] = (
     ("sudoo_plugin_sdk.plugins", plugins),
     ("sudoo_plugin_sdk.context", context),
     ("sudoo_plugin_sdk.plugins.core", core),
+    ("sudoo_plugin_sdk.plugins.failures", failures),
     ("sudoo_plugin_sdk.plugins.planned", planned),
 )
 MAX_LINE = 120
