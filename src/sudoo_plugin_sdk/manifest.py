@@ -57,6 +57,266 @@ PluginId = Annotated[str, StringConstraints(pattern=PLUGIN_ID, max_length=128)]
 SemVer = Annotated[str, StringConstraints(pattern=rf"^{SEMVER}$", max_length=64)]
 # A tag: lower-case letters, digits and "-", 1 to 31 characters, starting with a letter or digit.
 Tag = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,30}$")]
+# A country, language or Odoo version the plugin is made for.
+Country = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
+Language = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}(?:-[A-Z]{2}|-[A-Z][a-z]{3})?$", max_length=12)]
+OdooVersion = Annotated[str, StringConstraints(pattern=r"^(?:saas-)?\d{1,2}\.\d{1,2}$", max_length=12)]
+# Finds an Arabic letter.
+ARABIC_LETTER = re.compile(r"[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F]")
+# The ISO 3166-1 alpha-2 country codes, as the hub knows them.
+COUNTRY_CODES = frozenset(
+    [
+        "AD",
+        "AE",
+        "AF",
+        "AG",
+        "AI",
+        "AL",
+        "AM",
+        "AO",
+        "AQ",
+        "AR",
+        "AS",
+        "AT",
+        "AU",
+        "AW",
+        "AX",
+        "AZ",
+        "BA",
+        "BB",
+        "BD",
+        "BE",
+        "BF",
+        "BG",
+        "BH",
+        "BI",
+        "BJ",
+        "BL",
+        "BM",
+        "BN",
+        "BO",
+        "BQ",
+        "BR",
+        "BS",
+        "BT",
+        "BV",
+        "BW",
+        "BY",
+        "BZ",
+        "CA",
+        "CC",
+        "CD",
+        "CF",
+        "CG",
+        "CH",
+        "CI",
+        "CK",
+        "CL",
+        "CM",
+        "CN",
+        "CO",
+        "CR",
+        "CU",
+        "CV",
+        "CW",
+        "CX",
+        "CY",
+        "CZ",
+        "DE",
+        "DJ",
+        "DK",
+        "DM",
+        "DO",
+        "DZ",
+        "EC",
+        "EE",
+        "EG",
+        "EH",
+        "ER",
+        "ES",
+        "ET",
+        "FI",
+        "FJ",
+        "FK",
+        "FM",
+        "FO",
+        "FR",
+        "GA",
+        "GB",
+        "GD",
+        "GE",
+        "GF",
+        "GG",
+        "GH",
+        "GI",
+        "GL",
+        "GM",
+        "GN",
+        "GP",
+        "GQ",
+        "GR",
+        "GS",
+        "GT",
+        "GU",
+        "GW",
+        "GY",
+        "HK",
+        "HM",
+        "HN",
+        "HR",
+        "HT",
+        "HU",
+        "ID",
+        "IE",
+        "IL",
+        "IM",
+        "IN",
+        "IO",
+        "IQ",
+        "IR",
+        "IS",
+        "IT",
+        "JE",
+        "JM",
+        "JO",
+        "JP",
+        "KE",
+        "KG",
+        "KH",
+        "KI",
+        "KM",
+        "KN",
+        "KP",
+        "KR",
+        "KW",
+        "KY",
+        "KZ",
+        "LA",
+        "LB",
+        "LC",
+        "LI",
+        "LK",
+        "LR",
+        "LS",
+        "LT",
+        "LU",
+        "LV",
+        "LY",
+        "MA",
+        "MC",
+        "MD",
+        "ME",
+        "MF",
+        "MG",
+        "MH",
+        "MK",
+        "ML",
+        "MM",
+        "MN",
+        "MO",
+        "MP",
+        "MQ",
+        "MR",
+        "MS",
+        "MT",
+        "MU",
+        "MV",
+        "MW",
+        "MX",
+        "MY",
+        "MZ",
+        "NA",
+        "NC",
+        "NE",
+        "NF",
+        "NG",
+        "NI",
+        "NL",
+        "NO",
+        "NP",
+        "NR",
+        "NU",
+        "NZ",
+        "OM",
+        "PA",
+        "PE",
+        "PF",
+        "PG",
+        "PH",
+        "PK",
+        "PL",
+        "PM",
+        "PN",
+        "PR",
+        "PS",
+        "PT",
+        "PW",
+        "PY",
+        "QA",
+        "RE",
+        "RO",
+        "RS",
+        "RU",
+        "RW",
+        "SA",
+        "SB",
+        "SC",
+        "SD",
+        "SE",
+        "SG",
+        "SH",
+        "SI",
+        "SJ",
+        "SK",
+        "SL",
+        "SM",
+        "SN",
+        "SO",
+        "SR",
+        "SS",
+        "ST",
+        "SV",
+        "SX",
+        "SY",
+        "SZ",
+        "TC",
+        "TD",
+        "TF",
+        "TG",
+        "TH",
+        "TJ",
+        "TK",
+        "TL",
+        "TM",
+        "TN",
+        "TO",
+        "TR",
+        "TT",
+        "TV",
+        "TW",
+        "TZ",
+        "UA",
+        "UG",
+        "UM",
+        "US",
+        "UY",
+        "UZ",
+        "VA",
+        "VC",
+        "VE",
+        "VG",
+        "VI",
+        "VN",
+        "VU",
+        "WF",
+        "WS",
+        "YE",
+        "YT",
+        "ZA",
+        "ZM",
+        "ZW",
+    ]
+)
 # A trimmed text of 1 to 200 characters.
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 # A host name with at least two labels, lower case, without a trailing dot: never an IP address or a wildcard.
@@ -446,6 +706,9 @@ class Requirement(BaseModel):
 #     author: Who wrote it.
 #     description: A short description, 10 to 300 characters.
 #     long_description_file: Path in the package of a longer description, or None.
+#     name_ar: The name in Arabic, or None. It goes together with description_ar.
+#     description_ar: The short description in Arabic, or None.
+#     long_description_file_ar: Path in the package of the longer description in Arabic, or None.
 #     license: An SPDX licence expression.
 # type: The kind of plugin.
 #     tags: Up to 10 tags, no repeats.
@@ -461,6 +724,9 @@ class Requirement(BaseModel):
 #     screenshots: Paths in the package of up to 10 screenshots.
 #     homepage: An https address, or None.
 #     issues: An https address for bug reports, or None.
+#     countries: The countries it is made for (ISO 3166-1 alpha-2); empty for everywhere.
+#     languages: The languages it is made for (such as ar or en-US).
+#     odoo_versions: The Odoo versions it works with; empty when it is not tied to one.
 #     signature: Always None here: signatures travel next to the package, never inside the manifest it covers.
 class Manifest(BaseModel):  # noqa: D101
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -477,6 +743,11 @@ class Manifest(BaseModel):  # noqa: D101
     author: Author
     description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=300)]
     long_description_file: RelativePath | None = None
+    name_ar: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)] | None = None
+    description_ar: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=300)] | None = (
+        None
+    )
+    long_description_file_ar: RelativePath | None = None
     license: Annotated[str, StringConstraints(max_length=200)]
     type: PluginType
     tags: list[Tag] = Field(default_factory=list, max_length=10)
@@ -491,6 +762,9 @@ class Manifest(BaseModel):  # noqa: D101
     screenshots: list[RelativePath] = Field(default_factory=list, max_length=10)
     homepage: AnyHttpUrl | None = None
     issues: AnyHttpUrl | None = None
+    countries: list[Country] = Field(default_factory=list, max_length=250)
+    languages: list[Language] = Field(default_factory=list, max_length=30)
+    odoo_versions: list[OdooVersion] = Field(default_factory=list, max_length=20)
     signature: None = None  # signatures travel next to the package, never inside the manifest it covers
 
     @field_validator("sdk_version")
@@ -529,7 +803,66 @@ class Manifest(BaseModel):  # noqa: D101
             raise ValueError("must be an SPDX license expression such as MIT or Apache-2.0")
         return value
 
-    @field_validator("long_description_file", "icon")
+    @field_validator("name", "description")
+    @classmethod
+    def _one_plain_line(cls, value: str) -> str:
+        """Check that a text is one plain line, as the hub shows it in e-mail subjects and pages.
+
+        Args:
+            value: The text.
+
+        Returns:
+            The same text.
+
+        Raises:
+            ValueError: When it has a line break, a control character or an angle bracket.
+        """
+        if any(ord(c) < 32 or 127 <= ord(c) < 160 or c in "\u2028\u2029<>" for c in value):
+            raise ValueError("must be one line without control characters or < >")
+        return value
+
+    @field_validator("name_ar", "description_ar")
+    @classmethod
+    def _arabic_line(cls, value: str | None) -> str | None:
+        """Check an Arabic text.
+
+        Args:
+            value: The text, or None.
+
+        Returns:
+            The same text, or None.
+
+        Raises:
+            ValueError: When it is not one line or has no Arabic letter.
+        """
+        if value is None:
+            return None
+        if "\n" in value or "\r" in value or "\t" in value:
+            raise ValueError("must be one plain line")
+        if not ARABIC_LETTER.search(value):
+            raise ValueError("must be written in Arabic")
+        return value
+
+    @field_validator("countries")
+    @classmethod
+    def _countries(cls, value: list[str]) -> list[str]:
+        """Check that the country codes exist.
+
+        Args:
+            value: The codes.
+
+        Returns:
+            The same codes.
+
+        Raises:
+            ValueError: When a code is not in ISO 3166-1.
+        """
+        unknown = [code for code in value if code not in COUNTRY_CODES]
+        if unknown:
+            raise ValueError(f"not ISO 3166-1 alpha-2 country codes: {', '.join(unknown[:5])}")
+        return value
+
+    @field_validator("long_description_file", "long_description_file_ar", "icon")
     @classmethod
     def _path(cls, value: str | None) -> str | None:
         """Check a path field.
@@ -555,7 +888,7 @@ class Manifest(BaseModel):  # noqa: D101
         """
         return [_relative_path(item) for item in value]
 
-    @field_validator("tags", "permissions")
+    @field_validator("tags", "permissions", "countries", "languages", "odoo_versions")
     @classmethod
     def _unique(cls, value: list[str]) -> list[str]:
         """Check that a list has no repeated item.
@@ -626,11 +959,15 @@ class Manifest(BaseModel):  # noqa: D101
             The manifest itself.
 
         Raises:
-            ValueError: When entry points are missing (or a visual effect declares anything that runs), a paid plugin has
+            ValueError: When one of name_ar and description_ar is missing, entry points are missing (or a visual effect declares anything that runs), a paid plugin has
                 no price, a free plugin has one, setting keys or required plugins repeat, a plugin requires itself, an
                 outbound destination repeats a name, names a setting that is not a secret or lacks network.outbound, or
                 max_sudoo_version is lower than min_sudoo_version.
         """
+        if (self.name_ar is None) != (self.description_ar is None):
+            raise ValueError("name_ar and description_ar go together")
+        if self.long_description_file_ar is not None and self.name_ar is None:
+            raise ValueError("long_description_file_ar needs name_ar and description_ar")
         if self.type in DATA_ONLY_TYPES:
             for name in ("entry_points", "permissions", "settings", "outbound", "requires"):
                 if getattr(self, name):

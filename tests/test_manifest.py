@@ -223,6 +223,78 @@ def test_the_json_schema_is_the_hubs() -> None:
     assert hub["$id"] == SCHEMA_URL
 
 
+def _differences(ours: Any, hubs: Any, where: str) -> list[str]:
+    """List every place where two JSON Schemas differ.
+
+    Args:
+        ours: The SDK's schema, or a part of it.
+        hubs: The same part of the hub's schema.
+        where: The path of this part.
+
+    Returns:
+        One line for each field, type, limit or rule that is missing or different.
+    """
+    if isinstance(ours, dict) and isinstance(hubs, dict):
+        found = [f"{where}.{key}: only the hub has it" for key in hubs.keys() - ours.keys()]
+        found += [f"{where}.{key}: only the SDK has it" for key in ours.keys() - hubs.keys()]
+        for key in ours.keys() & hubs.keys():
+            found += _differences(ours[key], hubs[key], f"{where}.{key}")
+        return sorted(found)
+    return [] if ours == hubs else [f"{where}: the SDK has {ours!r}, the hub {hubs!r}"]
+
+
+def test_every_field_is_as_the_hub_has_it() -> None:
+    """Test: the names, types and limits of every field, and of the objects inside it, are the hub's."""
+    hub = json.loads((Path(__file__).parent / "data" / "hub-manifest-schema.json").read_text())
+    ours = json.loads(json.dumps(json_schema()))
+    assert _differences(ours["properties"], hub["properties"], "manifest") == []
+    assert _differences(ours["$defs"], hub["$defs"], "definitions") == []
+    names = {field.alias or name for name, field in Manifest.model_fields.items()}
+    assert names == set(hub["properties"])
+
+
+ARABIC = {"name_ar": "بريد SMTP", "description_ar": "إرسال البريد عبر أي خادم SMTP."}
+
+
+def test_arabic_texts_and_what_it_is_made_for() -> None:
+    """Test: the Arabic texts, countries, languages and Odoo versions are kept as given."""
+    given = {
+        **ARABIC,
+        "long_description_file_ar": "README.ar.md",
+        "countries": ["JO", "EG"],
+        "languages": ["ar", "en-US", "zh-Hant"],
+        "odoo_versions": ["18.0", "saas-17.2"],
+    }
+    manifest = Manifest.model_validate(_with(**given))
+    assert {name: getattr(manifest, name) for name in given} == given
+
+
+@pytest.mark.parametrize(
+    ("changes", "says"),
+    [
+        ({"name_ar": "بريد"}, "go together"),
+        ({"description_ar": "إرسال البريد عبر أي خادم."}, "go together"),
+        ({"long_description_file_ar": "README.ar.md"}, "needs name_ar"),
+        ({**ARABIC, "long_description_file_ar": "../README.ar.md"}, "long_description_file_ar"),
+        ({**ARABIC, "name_ar": "Mailer"}, "written in Arabic"),
+        ({**ARABIC, "description_ar": "إرسال البريد\nعبر أي خادم."}, "one plain line"),
+        ({**ARABIC, "name_ar": "ب"}, "at least 2"),
+        ({"name": "SMTP <b>"}, "without control characters"),
+        ({"description": "Sends e-mail.\nAnd more."}, "without control characters"),
+        ({"countries": ["XX"]}, "ISO 3166-1"),
+        ({"countries": ["jo"]}, "pattern"),
+        ({"countries": ["JO", "JO"]}, "repeat"),
+        ({"languages": ["Arabic"]}, "pattern"),
+        ({"odoo_versions": ["18"]}, "pattern"),
+        ({"odoo_versions": ["18.0", "18.0"]}, "repeat"),
+    ],
+)
+def test_arabic_texts_and_targets_follow_the_hubs_rules(changes: dict[str, Any], says: str) -> None:
+    """Test: what the hub refuses in these fields is refused here."""
+    with pytest.raises(ValidationError, match=says):
+        Manifest.model_validate(_with(**changes))
+
+
 def test_parse_and_load(tmp_path: Path) -> None:
     """Test: parse and load."""
     (tmp_path / "manifest.json").write_text(json.dumps(EXAMPLE))

@@ -423,6 +423,47 @@
       "default": null,
       "title": "Long Description File"
     },
+    "name_ar": {
+      "anyOf": [
+        {
+          "maxLength": 80,
+          "minLength": 2,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name Ar"
+    },
+    "description_ar": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "minLength": 10,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description Ar"
+    },
+    "long_description_file_ar": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Long Description File Ar"
+    },
     "license": {
       "maxLength": 200,
       "title": "License",
@@ -647,6 +688,35 @@
       ],
       "default": null,
       "title": "Issues"
+    },
+    "countries": {
+      "items": {
+        "pattern": "^[A-Z]{2}$",
+        "type": "string"
+      },
+      "maxItems": 250,
+      "title": "Countries",
+      "type": "array"
+    },
+    "languages": {
+      "items": {
+        "maxLength": 12,
+        "pattern": "^[a-z]{2,3}(?:-[A-Z]{2}|-[A-Z][a-z]{3})?$",
+        "type": "string"
+      },
+      "maxItems": 30,
+      "title": "Languages",
+      "type": "array"
+    },
+    "odoo_versions": {
+      "items": {
+        "maxLength": 12,
+        "pattern": "^(?:saas-)?\\d{1,2}\\.\\d{1,2}$",
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Odoo Versions",
+      "type": "array"
     },
     "signature": {
       "default": null,

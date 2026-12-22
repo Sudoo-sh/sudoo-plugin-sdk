@@ -143,6 +143,24 @@ def test_other_files_are_refused(make_project: ProjectFactory) -> None:
     assert not any("drop.png" in error for error in validate(project).errors)
 
 
+@pytest.mark.parametrize("name", ["README.ar.md", "NOTICE.html", "assets/notes.md"])
+def test_texts_the_hub_and_the_panel_refuse(make_project: ProjectFactory, name: str) -> None:
+    """Test: a text outside the hub's and the panel's list is refused, also as the longer description."""
+    project = make_project("effect", long_description_file=name)
+    (project / name).write_text("About")
+    assert any(f"{name} is not used" in error for error in validate(project).errors)
+
+
+def test_an_icon_is_a_picture(make_project: ProjectFactory) -> None:
+    """Test: an icon may be in the package, a file of another kind named as the icon may not."""
+    project = make_project("effect", icon="assets/icon.svg")
+    (project / "assets" / "icon.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'/>")
+    assert validate(project).errors == []
+    project = make_project("effect", icon="run.py")
+    (project / "run.py").write_text("1")
+    assert any("run.py is not used" in error for error in validate(project).errors)
+
+
 def test_every_other_type_still_needs_an_entry_point(make_project: ProjectFactory) -> None:
     """Test: leaving the entry points out is only for effects."""
     errors = validate(make_project("theme", entry_points={})).errors
