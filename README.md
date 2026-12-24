@@ -399,6 +399,14 @@ sudoo-plugin new effect com.example.first-snow
 }
 ```
 
+Snow can also get deeper while it falls, and people can play with it. Both fields are optional and need Sudoo.sh 3.17.0:
+set `min_sudoo_version` to it, and older panels keep the last version of your effect that runs there.
+
+```json
+"settle": {"on": true, "height": 5, "deep": {"height": 24, "minutes": 25}, "colours": {"...": []}},
+"play": {"brush": true, "balls": true, "snowman": true}
+```
+
 Every field and its range is in the panel's `docs/PLUGINS.md`, section 10. `sudoo-plugin validate` applies the panel's
 own checks with its usual limits (160 particles per million pixels, 4 pictures of 64 KB and 256 pixels); an
 administrator can set lower ones. `parse_effect` and `check_png` of `sudoo_plugin_sdk.effect` are the same checks for

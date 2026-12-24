@@ -4,6 +4,14 @@ All notable changes to the Sudoo.sh plugin SDK. Versions follow [semver](https:/
 version may change an interface; from 1.0.0 only a major version does. A plugin's `sdk_version` in manifest.json
 says which SDK versions it was written for.
 
+## Unreleased
+
+### Added
+
+- Visual effects: `settle.deep` (`height`, `minutes`), a layer that gets deeper while it snows, and `play` (`brush`,
+  `balls`, `snowman`), what people may do with it. Both are optional; a description without them is checked as before.
+  They need Sudoo.sh 3.17.0, so a package that uses them sets `min_sudoo_version` to it.
+
 ## 0.2.0 - 2026-12-22
 
 ### Added
