@@ -82,6 +82,48 @@ def test_what_is_refused(path: tuple[Any, ...], value: Any, says: str) -> None:
         check_effect(effect)
 
 
+SNOW: dict[str, Any] = {
+    **EXAMPLE,
+    "settle": {
+        "on": True,
+        "height": 5,
+        "deep": {"height": 24, "minutes": 25},
+        "colours": {"light": ["#ffffff"], "dark": ["#fafdff"]},
+    },
+    "play": {"brush": True, "balls": True, "snowman": True},
+}
+
+
+def test_snow_that_gets_deeper_and_can_be_played_with() -> None:
+    """Test: deep and play are accepted, each may be left out, and play that allows nothing needs nothing."""
+    assert check_effect(SNOW) == SNOW
+    assert check_effect({**SNOW, "play": {"brush": True}})
+    assert check_effect({name: value for name, value in SNOW.items() if name != "play"})
+    assert check_effect({**EXAMPLE, "play": {"brush": False}})
+
+
+@pytest.mark.parametrize(
+    ("changes", "play", "says"),
+    [
+        ({"deep": {"height": 24}}, {}, "effect.settle.deep lacks minutes"),
+        ({"deep": {"height": 41, "minutes": 25}}, {}, "from 4 to 40"),
+        ({"deep": {"height": 24, "minutes": 0}}, {}, "from 1 to 240"),
+        ({"deep": {"height": 24, "minutes": 241}}, {}, "from 1 to 240"),
+        ({"deep": {"height": 24, "minutes": 25, "speed": 2}}, {}, "unknown fields: speed"),
+        ({"deep": {"height": 4, "minutes": 25}}, {}, "must not be lower than effect.settle.height"),
+        ({"look": "pieces"}, {}, 'goes with the look "layer"'),
+        ({"on": False}, {"brush": True}, "effect.play needs effect.settle.deep"),
+        ({}, {"brush": 1}, "true or false"),
+        ({}, {"fight": True}, "unknown fields: fight"),
+        ({}, {"snowman": True}, "effect.play.snowman needs effect.play.balls"),
+    ],
+)
+def test_what_deep_and_play_may_not_say(changes: dict[str, Any], play: dict[str, Any], says: str) -> None:
+    """Test: the same limits as the panel's, with the reason."""
+    with pytest.raises(EffectRefused, match=says):
+        check_effect({**SNOW, "settle": {**SNOW["settle"], **changes}, "play": play})
+
+
 def test_repeated_fields_and_odd_numbers_are_refused() -> None:
     """Test: a field named twice, NaN and text that is not JSON are refused."""
     for text in ('{"format": 1, "format": 1}', '{"format": NaN}', "{"):
