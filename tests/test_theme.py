@@ -100,6 +100,31 @@ def test_comment_markers_inside_strings_hide_nothing() -> None:
     assert any("/* or */" in error for error in report.errors), report.errors
 
 
+@pytest.mark.parametrize("line_end", ["\n", "\r", "\f", "\r\n"])
+def test_a_string_ends_with_its_line(line_end: str) -> None:
+    """Test: every line end of CSS ends a string, so the text behind it is read as a browser reads it."""
+    text = css(light=f"--font: '{line_end}'/*'; }} body {{ display: none; }} :root {{ --font-mono: '*/;")
+    assert any("not closed" in error for error in check_tokens_css(text).errors)
+
+
+@pytest.mark.parametrize("value", ["url(/*)", "URL( '/*'", "url(x)"])
+def test_comment_markers_inside_url_hide_nothing(value: str) -> None:
+    """Test: url() is refused before comments are read."""
+    text = css(light=f"--accent: {value}; }} body {{ display: none; }} :root {{ --font-mono: */;")
+    assert any("url()" in error for error in check_tokens_css(text).errors)
+
+
+@pytest.mark.parametrize("mark", ["{", "}", ";"])
+def test_strings_hold_no_rule_marks(mark: str) -> None:
+    """Test: a quoted value may not contain braces or semicolons."""
+    assert any("braces or semicolons" in e for e in check_tokens_css(css(light=f'--font: "a{mark}b";')).errors)
+
+
+def test_line_ends_of_other_systems_are_fine() -> None:
+    """Test: a tokens file with Windows line ends is as good as one without."""
+    assert check_tokens_css(css(light="--accent: #2f5d8a;\n/* url(x) */").replace("\n", "\r\n")).errors == []
+
+
 def test_quoted_values_and_comments_together() -> None:
     """Test: quoted values and comments together."""
     text = css(light='--font: "Inter", sans-serif; /* the body font */')

@@ -322,6 +322,10 @@ def _strip_comments(css: str, report: ThemeReport) -> str | None:
     position = 0
     while position < len(css):
         char = css[position]
+        if css[position : position + 4].lower() == "url(":
+            # in an unquoted url() the marks of a comment and of a string are ordinary text
+            report.errors.append("url() is not allowed in the tokens file.")
+            return None
         if char in "\"'":
             end = position + 1
             while end < len(css) and css[end] not in (char, "\n"):
@@ -332,6 +336,9 @@ def _strip_comments(css: str, report: ThemeReport) -> str | None:
             text = css[position : end + 1]
             if "/*" in text or "*/" in text:
                 report.errors.append(f"A quoted value may not contain /* or */: {text[:60]!r}.")
+                return None
+            if any(mark in text for mark in "{};"):
+                report.errors.append(f"A quoted value may not contain braces or semicolons: {text[:60]!r}.")
                 return None
             out.append(text)
             position = end + 1
@@ -363,6 +370,8 @@ def check_tokens_css(css: str) -> ThemeReport:
     if "\\" in css or "<" in css:
         report.errors.append("The tokens file may not contain backslashes or '<'.")
         return report
+    # line ends as CSS counts them: a carriage return and a form feed end a line, and so an unclosed string, too
+    css = css.replace("\r\n", "\n").replace("\r", "\n").replace("\f", "\n")
     stripped = _strip_comments(css, report)
     if stripped is None:
         return report

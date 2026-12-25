@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from sudoo_plugin_sdk.manifest import load_manifest
-from sudoo_plugin_sdk.package import FIXED_TIME, PackError, collect, matches, pack, read_manifest
+from sudoo_plugin_sdk.package import FIXED_TIME, PackError, collect, matches, pack, package_name, read_manifest
 from tests.conftest import ProjectFactory
 
 
@@ -88,6 +88,32 @@ def test_links_are_refused(make_project: ProjectFactory, tmp_path: Path) -> None
     (project / "assets" / "link").symlink_to(project / "README.md")
     with pytest.raises(PackError, match="symbolic link"):
         pack(project, load_manifest(project), tmp_path)
+
+
+def test_a_linked_dist_is_refused(make_project: ProjectFactory, tmp_path: Path) -> None:
+    """Test: a package is not written through a linked dist folder; a folder named on purpose may be a link."""
+    project = make_project("theme")
+    outside = _outside(tmp_path)
+    (project / "dist").symlink_to(outside)
+    with pytest.raises(PackError, match="symbolic link"):
+        pack(project, load_manifest(project))
+    assert sorted(path.name for path in outside.iterdir()) == ["hosts.yml", "notes.md"]
+    assert pack(project, load_manifest(project), project / "dist").path.is_file()
+
+
+def test_a_link_in_the_place_of_the_package_is_replaced(make_project: ProjectFactory, tmp_path: Path) -> None:
+    """Test: the package replaces a link of its name and leaves the link's target as it is."""
+    project = make_project("theme")
+    manifest = load_manifest(project)
+    kept = _outside(tmp_path) / "notes.md"
+    before = kept.read_bytes()
+    (project / "dist").mkdir()
+    (project / "dist" / package_name(manifest)).symlink_to(kept)
+    packed = pack(project, manifest)
+    assert kept.read_bytes() == before
+    assert not packed.path.is_symlink() and packed.path.stat().st_size == packed.size
+    assert [path.name for path in packed.path.parent.iterdir()] == [packed.path.name]
+    assert pack(project, manifest).sha256 == packed.sha256
 
 
 def _outside(tmp_path: Path) -> Path:
