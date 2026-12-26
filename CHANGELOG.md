@@ -12,6 +12,13 @@ says which SDK versions it was written for.
   `balls`, `snowman`), what people may do with it. Both are optional; a description without them is checked as before.
   They need Sudoo.sh 3.17.0, so a package that uses them sets `min_sudoo_version` to it.
 
+### Changed
+
+- Theme checks read line ends, strings and `url()` as browsers do: a form feed or carriage return ends an unclosed string,
+  `url()` is refused anywhere outside a comment, and a quoted value may not contain braces or semicolons.
+- `pack` and `publish` write only inside the project's own `dist/`: a `dist/` that is a symbolic link is refused, and a
+  link in the place of the package is replaced. `pack --out` still takes any folder.
+
 ## 0.2.0 - 2026-12-22
 
 ### Added

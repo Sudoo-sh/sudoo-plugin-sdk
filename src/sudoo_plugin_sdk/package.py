@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import fnmatch
 import io
+import os
 import stat
+import tempfile
 import zipfile
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -260,6 +262,27 @@ def package_name(manifest: Manifest) -> str:
     return f"{manifest.id}-{manifest.version}{EXTENSION}"
 
 
+def _write_new(target: Path, data: bytes) -> None:
+    """Write a file under a name, in place of whatever has that name; a symbolic link there is replaced, not followed.
+
+    Args:
+        target: The file to write.
+        data: Its content.
+    """
+    descriptor, name = tempfile.mkstemp(prefix=f".{target.name}.", dir=target.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as file:
+            file.write(data)
+        umask = os.umask(0)
+        os.umask(umask)
+        temporary.chmod(0o666 & ~umask)  # as an ordinary new file; mkstemp makes it private
+        temporary.replace(target)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
 def pack(project: Path, manifest: Manifest, out_dir: Path | None = None, *, compress: bool = False) -> Packed:
     """Write dist/<id>-<version>.sudoo (or into `out_dir`); PackError lists what stops it.
 
@@ -273,7 +296,8 @@ def pack(project: Path, manifest: Manifest, out_dir: Path | None = None, *, comp
         Facts about the package written.
 
     Raises:
-        PackError: When the contents have errors or the package is larger than `MAX_PACKAGE_BYTES`.
+        PackError: When the contents have errors, the package is larger than `MAX_PACKAGE_BYTES`, or the project's
+            "dist" is a symbolic link.
 
     Side effects:
         Creates the folder if needed and writes the package file.
@@ -285,9 +309,11 @@ def pack(project: Path, manifest: Manifest, out_dir: Path | None = None, *, comp
     if len(data) > MAX_PACKAGE_BYTES:
         raise PackError(f"The package is larger than {MAX_PACKAGE_BYTES // (1024 * 1024)} MB.")
     target_dir = out_dir if out_dir is not None else project / "dist"
+    if out_dir is None and target_dir.is_symlink():
+        raise PackError("dist/ is a symbolic link; remove it, or name the folder to write to with --out.")
     target_dir.mkdir(parents=True, exist_ok=True)
     target = target_dir / package_name(manifest)
-    target.write_bytes(data)
+    _write_new(target, data)
     return Packed(target, sha256_of(data), len(data), len(contents.files), tuple(contents.warnings))
 
 
