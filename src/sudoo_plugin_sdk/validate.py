@@ -7,6 +7,7 @@ permissions    each group's required permissions are asked for; nothing is asked
                themes ask for none
 effect         a visual effect (type "effect"): its description and pictures pass the panel's own checks, and the
                package holds nothing else
+colours        a colour plugin (type "colours"): the same for its description
 pyproject      [project.entry-points] and the version agree with manifest.json; no dependency the panel refuses
 code           (unless --no-import) every entry point imports and has its interface's methods; themes pass
                the theme checks (tokens, logo, e-mail accent)
@@ -29,6 +30,8 @@ from typing import Any
 from pydantic import ValidationError
 
 from sudoo_plugin_sdk import __version__, plugins
+from sudoo_plugin_sdk.colours import DESCRIPTION as COLOURS_DESCRIPTION
+from sudoo_plugin_sdk.colours import parse_colours
 from sudoo_plugin_sdk.effect import DESCRIPTION, EffectRefused, check_png, image_names, parse_effect
 from sudoo_plugin_sdk.groups import BY_NAME, BY_TYPE
 from sudoo_plugin_sdk.installable import dependency_errors
@@ -52,11 +55,10 @@ SCAN_PATTERNS = (  # the hub's built-in scanner (python_patterns)
     (re.compile(r"\bcompile\s*\([^)]*['\"]exec['\"]"), "compile(..., 'exec')"),
 )
 
-# What a visual effect holds besides its pictures, icon and screenshots: the hub and the panel refuse any other file.
-EFFECT_FILES = re.compile(
-    r"(?:manifest\.json|(?:README|CHANGELOG|LICENSE|NOTICE)(?:\.md|\.txt)?|" + re.escape(DESCRIPTION) + ")"
-)
-# The endings of an icon or screenshot of a visual effect.
+# What a data-only package holds besides its description, pictures, icon and screenshots: the hub and the panel refuse any
+# other file.
+ABOUT_FILES = re.compile(r"manifest\.json|(?:README|CHANGELOG|LICENSE|NOTICE)(?:\.md|\.txt)?")
+# The endings of an icon or screenshot of a data-only plugin.
 PICTURES = (".png", ".webp", ".jpg", ".jpeg", ".svg")
 
 
@@ -124,6 +126,8 @@ def validate(project: Path, *, import_code: bool = True) -> Report:
     _structure(project, manifest, report)
     if manifest.type == "effect":
         _effect(project, manifest, report)
+    elif manifest.type == "colours":
+        _colours(project, manifest, report)
     else:
         _groups_and_permissions(manifest, report)
         _pyproject(project, manifest, report)
@@ -191,10 +195,42 @@ def _effect(project: Path, manifest: Manifest, report: Report) -> None:
             check_png(name, files[name].read_bytes())
         except EffectRefused as error:
             report.errors.append(str(error))
+    _nothing_else(manifest, set(files) - pictures - {DESCRIPTION}, report)
+
+
+def _colours(project: Path, manifest: Manifest, report: Report) -> None:
+    """Check a colour plugin: its description, and that nothing else is in the package.
+
+    Args:
+        project: The plugin's folder.
+        manifest: The plugin's manifest.
+        report: The report to add to.
+    """
+    files = collect(project, manifest).files
+    if COLOURS_DESCRIPTION not in files:
+        report.errors.append(f"A colour plugin needs {COLOURS_DESCRIPTION}.")
+        return
+    try:
+        parse_colours(files[COLOURS_DESCRIPTION].read_bytes())
+    except EffectRefused as error:
+        report.errors.append(f"{COLOURS_DESCRIPTION}: {error}")
+        return
+    _nothing_else(manifest, set(files) - {COLOURS_DESCRIPTION}, report)
+
+
+def _nothing_else(manifest: Manifest, names: set[str], report: Report) -> None:
+    """Refuse the files of a data-only package that are neither used nor a text or picture about it.
+
+    Args:
+        manifest: The plugin's manifest.
+        names: The files the description does not account for.
+        report: The report to add to.
+    """
     shown = {name for name in (manifest.icon, *manifest.screenshots) if name and name.lower().endswith(PICTURES)}
-    for name in sorted(files):
-        if name not in pictures | shown and not EFFECT_FILES.fullmatch(name):
-            report.errors.append(f"{name} is not used by the effect; a visual effect holds nothing else.")
+    what = DATA_ONLY_TYPES[manifest.type]
+    for name in sorted(names - shown):
+        if not ABOUT_FILES.fullmatch(name):
+            report.errors.append(f"{name} is not used by the {what}; a {what} holds nothing else.")
 
 
 def _groups_and_permissions(manifest: Manifest, report: Report) -> None:

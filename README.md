@@ -35,14 +35,15 @@ for every Git branch on your own server:
 7. [Writing a plugin](#writing-a-plugin)
 8. [Themes](#themes)
 9. [Visual effects](#visual-effects)
-10. [Testing](#testing)
-11. [Signatures](#signatures)
-12. [Publishing and review](#publishing-and-review)
-13. [Environment variables](#environment-variables)
-14. [Security notes](#security-notes)
-15. [Working on the SDK](#working-on-the-sdk)
-16. [How this code is organised](#how-this-code-is-organised)
-17. [Links](#links)
+10. [Colour plugins](#colour-plugins)
+11. [Testing](#testing)
+12. [Signatures](#signatures)
+13. [Publishing and review](#publishing-and-review)
+14. [Environment variables](#environment-variables)
+15. [Security notes](#security-notes)
+16. [Working on the SDK](#working-on-the-sdk)
+17. [How this code is organised](#how-this-code-is-organised)
+18. [Links](#links)
 
 ---
 
@@ -119,7 +120,7 @@ it has the same layout plus CI and a release workflow.
 
 | Command | Does |
 | :--- | :--- |
-| `sudoo-plugin new <type> <id> [--dir D] [--author NAME]` | A new project from the built-in templates. Every type gets a class with all the methods of its interface; a theme gets a starter palette and logo; a visual effect gets a starter description. The result validates, tests and packs as it is. |
+| `sudoo-plugin new <type> <id> [--dir D] [--author NAME]` | A new project from the built-in templates. Every type gets a class with all the methods of its interface; a theme gets a starter palette and logo; a visual effect or a colour plugin gets a starter description. The result validates, tests and packs as it is. |
 | `sudoo-plugin validate [path] [--strict] [--no-import]` | What the hub's automated checks look at (below). `--strict` fails on warnings; `--no-import` skips importing the code. |
 | `sudoo-plugin test [path] [-- pytest args]` | Validates, then runs `tests/` with pytest against the fake panel (the SDK's fixtures are loaded automatically). |
 | `sudoo-plugin pack [path] [--out D] [--compress] [--strict] [--no-import]` | Validates (`--strict` and `--no-import` work as in `validate`), then writes `dist/<id>-<version>.sudoo` and prints its SHA-256. The same sources always give the same bytes. |
@@ -143,6 +144,7 @@ Exit status: 0 success, 1 a check or command failed, 2 wrong usage.
 | pyproject.toml | its `sudoo.*` entry points or its version differ from `manifest.json` | |
 | Code | an entry point does not import, is not a class, lives outside `src/`, or lacks a method of its interface; a theme fails the theme checks | |
 | Effect | the description or a picture of a visual effect breaks a rule of the panel, or the package holds anything else | |
+| Colours | the description of a colour plugin breaks a rule of the panel, or the package holds anything else | |
 | Scan | | the hub's static scan finds `eval`, `exec`, `os.system`, `subprocess`, `pickle.load`, `__import__` |
 
 ## The manifest
@@ -177,8 +179,8 @@ port of the hub's model; a test compares its JSON Schema with a copy of the hub'
 | `id` | Reverse domain, lower case, 3 to 7 parts: `com.example.webhook-alerts` |
 | `version`, `min_sudoo_version`, `max_sudoo_version` | semver (`1.2.0`, `2.0.0-rc.1`); max not lower than min |
 | `sdk_version` | A specifier: `>=0.2.0,<1.0.0` |
-| `type` | One of `auth`, `second_factor`, `mailer`, `exposure`, `update_trigger`, `addon_source`, `storage`, `rate_limiter`, `backup`, `notification`, `instance_hook`, `dashboard_widget`, `web_page`, `background_task`, `theme`, `effect`, `api`, `mcp`, `failure_helper`, `extension` |
-| `entry_points` | `{"sudoo.<group>": {"<name>": "module.path:Class"}}`, at least one (none for an `effect`), and the same as `[project.entry-points]` in `pyproject.toml` |
+| `type` | One of `auth`, `second_factor`, `mailer`, `exposure`, `update_trigger`, `addon_source`, `storage`, `rate_limiter`, `backup`, `notification`, `instance_hook`, `dashboard_widget`, `web_page`, `background_task`, `theme`, `effect`, `colours`, `api`, `mcp`, `failure_helper`, `extension` |
+| `entry_points` | `{"sudoo.<group>": {"<name>": "module.path:Class"}}`, at least one (none for an `effect` or `colours`), and the same as `[project.entry-points]` in `pyproject.toml` |
 | `settings` | `string`, `integer`, `number`, `boolean`, `secret` (never a default) or `choice` (with `choices`); keys unique. Optional: `label_ar`, `description_ar` (Arabic), `minimum` and `maximum` (numbers), `max_length` (texts, up to 4000), `required` |
 | `permissions` | Each at most once, from the 15 below |
 | `outbound` | Up to 10 hosts the plugin reaches through the panel: `name`, `host` (an exact public name), `port` (443), `paths` (exact), `secret` (the key of a `secret` setting the panel adds), `header` (`authorization`), `prefix`, `purpose`, `purpose_ar`. Needs `network.outbound` |
@@ -412,6 +414,37 @@ own checks with its usual limits (160 particles per million pixels, 4 pictures o
 administrator can set lower ones. `parse_effect` and `check_png` of `sudoo_plugin_sdk.effect` are the same checks for
 your tests.
 
+## Colour plugins
+
+A colour plugin gives the panel another colouring: tinted greys, a soft light at the top of the page, a stronger main button
+and a glass top bar. It is **data only**: `assets/colours.json`, with no CSS. The panel works out every colour itself and
+keeps text readable. A `theme` is something else: it brings files of its own.
+
+```bash
+sudoo-plugin new colours com.example.evening
+```
+
+```json
+{
+  "format": 1,
+  "name": { "en": "Evening", "ar": "مساء" },
+  "accent": "#1d4ed8",
+  "dark": { "tint": 0.6, "glow": 0.6, "button": 0.6, "glass": 0.6 },
+  "light": { "tint": 0.25, "glow": 0.2, "button": 0.6, "glass": 0.6 }
+}
+```
+
+| Field | Value |
+| :--- | :--- |
+| `format` | `1` |
+| `name`, `description` | Texts in `en` and `ar`, at most 60 and 200 characters; `description` is optional |
+| `accent` | Optional, `#rrggbb`. Without it the panel's own accent is used |
+| `place` | Optional, where the light stands: `start`, `center` (usual) or `end` |
+| `dark`, `light` | Four numbers from 0 to 1 each, all needed: `tint` (the greys), `glow` (the light), `button` (the main button), `glass` (the top bar and the menu). 0 leaves that part as the panel has it |
+
+The file is at most 4 KB. The package may also hold a README, CHANGELOG, LICENSE, icon and screenshots, nothing else.
+`parse_colours` in `sudoo_plugin_sdk.colours` applies the panel's rules in a test.
+
 ## Testing
 
 ```python
@@ -545,6 +578,7 @@ The same checks run on every commit with pre-commit (run `uvx pre-commit install
 | `src/sudoo_plugin_sdk/groups.py` | The entry-point groups the panel loads |
 | `src/sudoo_plugin_sdk/plugins/` | The base class and the interface of every plugin group (`core.py` today, `planned.py` later) |
 | `src/sudoo_plugin_sdk/theme.py` | Theme plugins: tokens, logo and e-mail accent |
+| `src/sudoo_plugin_sdk/colours.py` | Colour plugins: the format of `assets/colours.json` and its checks |
 | `src/sudoo_plugin_sdk/effect.py` | Visual effects: the format of `assets/effect.json` and its checks |
 | `src/sudoo_plugin_sdk/testing/` | The fake panel and the pytest fixtures |
 | `tests/` | The SDK's own tests; `tests/data/` holds the hub's manifest schema |

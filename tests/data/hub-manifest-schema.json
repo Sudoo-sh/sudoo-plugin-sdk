@@ -487,6 +487,7 @@
         "background_task",
         "theme",
         "effect",
+        "colours",
         "api",
         "mcp",
         "failure_helper",
