@@ -9,7 +9,7 @@ A package is a ZIP archive with manifest.json at its root:
     src/**               the plugin's code and the files it ships (theme tokens, templates, web bundles)
     assets/**            other files the plugin reads at run time
 
-A visual effect (type "effect") is data only: no pyproject.toml and no src/.
+A visual effect (type "effect") and a colour plugin (type "colours") are data only: no pyproject.toml and no src/.
 
 Tests, caches and hidden files are left out. Files the hub refuses (keys, .env, repository data) stop the build.
 
@@ -204,7 +204,7 @@ def collect(project: Path, manifest: Manifest) -> Contents:
                 add(path)
     if data_only:
         if (project / "src").exists():
-            contents.errors.append("A visual effect is data only: remove src/.")
+            contents.errors.append(f"A {DATA_ONLY_TYPES[manifest.type]} is data only: remove src/.")
     elif not any(name.startswith("src/") for name in contents.files):
         contents.errors.append("src/ is empty: the plugin's code (and a theme's files) go there.")
     if len(contents.files) > MAX_PACKAGE_FILES:

@@ -5,7 +5,8 @@
       src/<module>/__init__.py  src/<module>/plugin.py   (+ tokens.css, logo.svg for a theme)
       tests/test_plugin.py
 
-A visual effect is data only: manifest.json, assets/effect.json and the texts about it, with a test of the description.
+A visual effect or a colour plugin is data only: manifest.json, assets/effect.json or assets/colours.json and the texts
+about it, with a test of the description.
 
 The class in plugin.py is written from the interface of the group: every method is there, raising
 NotImplementedError until you fill it in. A theme is complete at once (a starter palette and logo).
@@ -275,7 +276,7 @@ def manifest_for(plugin_type: str, names: Names, author: str) -> dict[str, Any]:
         "sdk_version": sdk_requirement(),
         "min_sudoo_version": "2.0.0",
         "author": {"name": author},
-        "description": f"{group.description}." if group else "A visual effect for the panel's pages.",
+        "description": f"{group.description}." if group else DATA_ONLY_DESCRIPTIONS[plugin_type],
         "long_description_file": "README.md",
         "license": "MIT",
         "type": plugin_type,
@@ -399,6 +400,40 @@ uv run sudoo-plugin pack     # dist/{plugin_id}-0.1.0.sudoo
 MIT, see LICENSE.md.
 """
 
+# The description in the manifest of a new data-only plugin, by type.
+DATA_ONLY_DESCRIPTIONS = {
+    "effect": "A visual effect for the panel's pages.",
+    "colours": "Another colouring for the panel's pages.",
+}
+
+COLOURS_README = """# {title}
+
+{description}
+
+A colour plugin for [Sudoo.sh](https://sudoo.sh), built with the Sudoo.sh plugin SDK. It is data only: the panel works
+out the colours from the numbers in `assets/colours.json`.
+
+## Develop
+
+```bash
+uvx --from sudoo-plugin-sdk sudoo-plugin validate # what the hub and the panel check
+uvx --from sudoo-plugin-sdk sudoo-plugin pack     # dist/{plugin_id}-0.1.0.sudoo
+```
+
+## Licence
+
+MIT, see LICENSE.md.
+"""
+
+COLOURS_TEST = """from pathlib import Path
+
+from sudoo_plugin_sdk.colours import parse_colours
+
+
+def test_the_description_is_accepted() -> None:
+    parse_colours((Path(__file__).parent.parent / "assets" / "colours.json").read_bytes())
+"""
+
 EFFECT_README = """# {title}
 
 {description}
@@ -426,6 +461,23 @@ from sudoo_plugin_sdk.effect import parse_effect
 def test_the_description_is_accepted() -> None:
     parse_effect((Path(__file__).parent.parent / "assets" / "effect.json").read_bytes())
 """
+
+
+def colours_for(names: Names) -> dict[str, Any]:
+    """Make the description of a new colour plugin: the panel's own accent, far less of it in light mode.
+
+    Args:
+        names: The names of the project.
+
+    Returns:
+        The description.
+    """
+    return {
+        "format": 1,
+        "name": {"en": names.title[:60], "ar": names.title[:60]},
+        "dark": {"tint": 0.6, "glow": 0.6, "button": 0.6, "glass": 0.6},
+        "light": {"tint": 0.25, "glow": 0.2, "button": 0.6, "glass": 0.6},
+    }
 
 
 def effect_for(names: Names) -> dict[str, Any]:
@@ -517,18 +569,21 @@ def scaffold(plugin_type: str, plugin_id: str, target: Path, *, author: str = "Y
     names = names_for(plugin_id)
     manifest = manifest_for(plugin_type, names, author)
     if plugin_type in DATA_ONLY_TYPES:
+        colours = plugin_type == "colours"
+        description = colours_for(names) if colours else effect_for(names)
+        readme = COLOURS_README if colours else EFFECT_README
         _write(
             {
                 target / "manifest.json": json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
-                target / "assets" / "effect.json": json.dumps(effect_for(names), indent=2, ensure_ascii=False) + "\n",
+                target / "assets" / f"{plugin_type}.json": json.dumps(description, indent=2, ensure_ascii=False) + "\n",
                 target
-                / "README.md": EFFECT_README.format(
+                / "README.md": readme.format(
                     title=names.title, description=manifest["description"], plugin_id=plugin_id
                 ),
                 target / "CHANGELOG.md": CHANGELOG,
                 target / "LICENSE.md": LICENSE.format(year=year, author=author),
                 target / ".gitignore": GITIGNORE,
-                target / "tests" / "test_effect.py": EFFECT_TEST,
+                target / "tests" / f"test_{plugin_type}.py": COLOURS_TEST if colours else EFFECT_TEST,
             }
         )
         return target

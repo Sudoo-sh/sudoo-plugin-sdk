@@ -11,6 +11,9 @@ says which SDK versions it was written for.
 - Visual effects: `settle.deep` (`height`, `minutes`), a layer that gets deeper while it snows, and `play` (`brush`,
   `balls`, `snowman`), what people may do with it. Both are optional; a description without them is checked as before.
   They need Sudoo.sh 3.17.0, so a package that uses them sets `min_sudoo_version` to it.
+- Colour plugins: the type `colours`, for another colouring of the panel. It is data only, like a visual effect: a
+  description in `assets/colours.json` with four numbers for dark and for light mode and at most one accent colour
+  (`sudoo_plugin_sdk.colours`). `new`, `validate` and `pack` know it.
 
 ### Changed
 

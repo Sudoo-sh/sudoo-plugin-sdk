@@ -352,6 +352,7 @@ PluginType = Literal[
     "background_task",
     "theme",
     "effect",  # a visual effect: data only, so it has no entry points (effect.py)
+    "colours",  # a colour plugin: data only as well (colours.py)
     "api",  # sudoo.api_access: the panel's REST API for other systems (tokens with signed requests, webhooks)
     "mcp",  # sudoo.mcp: a Model Context Protocol server, so MCP clients drive the panel within a token's rights
     "failure_helper",  # sudoo.failure_helpers: explains a failed build, check or instance when a person asks
@@ -400,8 +401,8 @@ Permission = Literal[
 ]
 # The plugin types, as a tuple of text.
 PLUGIN_TYPES: tuple[str, ...] = get_args(PluginType)
-# The types that hold data only: no code, so no entry points.
-DATA_ONLY_TYPES = frozenset({"effect"})
+# The types that hold data only, with what each is called: no code, so no entry points.
+DATA_ONLY_TYPES: dict[str, str] = {"effect": "visual effect", "colours": "colour plugin"}
 # The permission ids, as a tuple of text.
 PERMISSIONS: tuple[str, ...] = get_args(Permission)
 assert set(PERMISSIONS) == set(PERMISSION_DESCRIPTIONS)  # noqa: S101 - one list, described once
@@ -713,7 +714,7 @@ class Requirement(BaseModel):
 # type: The kind of plugin.
 #     tags: Up to 10 tags, no repeats.
 #     entry_points: The entry points by group: {group: {name: "module.path:Object"}}. At least one group, and none for a
-#         visual effect.
+#         visual effect or a colour plugin.
 #     settings: The settings the plugin adds, up to 100, with unique keys.
 #     permissions: The permissions it asks for, no repeats.
 #     outbound: The hosts it may reach through the panel, up to 10, with unique names. Needs network.outbound.
@@ -959,7 +960,7 @@ class Manifest(BaseModel):  # noqa: D101
             The manifest itself.
 
         Raises:
-            ValueError: When one of name_ar and description_ar is missing, entry points are missing (or a visual effect declares anything that runs), a paid plugin has
+            ValueError: When one of name_ar and description_ar is missing, entry points are missing (or a visual effect or colour plugin declares anything that runs), a paid plugin has
                 no price, a free plugin has one, setting keys or required plugins repeat, a plugin requires itself, an
                 outbound destination repeats a name, names a setting that is not a secret or lacks network.outbound, or
                 max_sudoo_version is lower than min_sudoo_version.
@@ -971,7 +972,7 @@ class Manifest(BaseModel):  # noqa: D101
         if self.type in DATA_ONLY_TYPES:
             for name in ("entry_points", "permissions", "settings", "outbound", "requires"):
                 if getattr(self, name):
-                    raise ValueError(f"a visual effect is data only: remove {name}")
+                    raise ValueError(f"a {DATA_ONLY_TYPES[self.type]} is data only: remove {name}")
         elif not self.entry_points:
             raise ValueError("entry_points must name at least one group")
         if self.tier == "paid" and self.price is None:
