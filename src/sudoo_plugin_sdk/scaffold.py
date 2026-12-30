@@ -576,7 +576,8 @@ def scaffold(plugin_type: str, plugin_id: str, target: Path, *, author: str = "Y
             {
                 target / "manifest.json": json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
                 target / "assets" / f"{plugin_type}.json": json.dumps(description, indent=2, ensure_ascii=False) + "\n",
-                target / "README.md": readme.format(
+                target
+                / "README.md": readme.format(
                     title=names.title, description=manifest["description"], plugin_id=plugin_id
                 ),
                 target / "CHANGELOG.md": CHANGELOG,
@@ -590,7 +591,8 @@ def scaffold(plugin_type: str, plugin_id: str, target: Path, *, author: str = "Y
     files: dict[Path, str] = {
         target / "manifest.json": json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
         target / "pyproject.toml": pyproject_for(names, manifest),
-        target / "README.md": README.format(
+        target
+        / "README.md": README.format(
             title=names.title,
             description=manifest["description"],
             group=BY_TYPE[plugin_type].name,
